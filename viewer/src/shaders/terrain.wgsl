@@ -6,7 +6,9 @@ struct Uniforms {
   wipe_sun: vec4<f32>,      // x = split_enabled, y = split_x, z = sun_az_rad, w = sun_el_rad
   viewport: vec4<f32>,      // x = width_px, y = height_px, z = peel, w = point_size_m
   flags: vec4<f32>,         // x = show_grid, y = has_usa10, z = has_old10, w = has_gazo1
-  flags2: vec4<f32>,        // x = has_seamless, y = dpr, z = 0.0, w = 0.0
+  flags2: vec4<f32>,        // x = has_seamless, y = dpr, z = has_esri_sat, w = has_meiji_map
+  flags3: vec4<f32>,        // x = has_taisho, y = has_ww2, z = has_postwar, w = has_gazo4
+  flags4: vec4<f32>,        // x = has_nendo2021, y = has_swale_lcm, z = has_gsi_std, w = pad
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
@@ -16,6 +18,15 @@ struct Uniforms {
 @group(0) @binding(4) var tex_old10: texture_2d<f32>;
 @group(0) @binding(5) var tex_gazo1: texture_2d<f32>;
 @group(0) @binding(6) var tex_seamless: texture_2d<f32>;
+@group(0) @binding(7) var tex_esri_sat: texture_2d<f32>;
+@group(0) @binding(8) var tex_meiji_map: texture_2d<f32>;
+@group(0) @binding(9) var tex_taisho_map: texture_2d<f32>;
+@group(0) @binding(10) var tex_ww2_map: texture_2d<f32>;
+@group(0) @binding(11) var tex_postwar_map: texture_2d<f32>;
+@group(0) @binding(12) var tex_gazo4: texture_2d<f32>;
+@group(0) @binding(13) var tex_nendo2021: texture_2d<f32>;
+@group(0) @binding(14) var tex_swale_lcm: texture_2d<f32>;
+@group(0) @binding(15) var tex_gsi_std: texture_2d<f32>;
 
 struct VsOut {
   @builtin(position) clip_pos: vec4<f32>,
@@ -206,7 +217,16 @@ fn eval_layer(
   c_usa10: vec3<f32>,
   c_old10: vec3<f32>,
   c_gazo1: vec3<f32>,
-  c_seaml: vec3<f32>
+  c_seaml: vec3<f32>,
+  c_esri: vec3<f32>,
+  c_meiji: vec3<f32>,
+  c_taisho: vec3<f32>,
+  c_ww2: vec3<f32>,
+  c_postwar: vec3<f32>,
+  c_gazo4: vec3<f32>,
+  c_nendo: vec3<f32>,
+  c_swale: vec3<f32>,
+  c_gsistd: vec3<f32>
 ) -> vec3<f32> {
   let subtle_shade = 0.85 + 0.15 * max(n.z, 0.0);
   switch (layer_id) {
@@ -256,6 +276,42 @@ fn eval_layer(
         default: { return unavailable_pattern(uv); }
       }
     }
+    case 11u: { // Esri World Imagery Satellite
+      if (u.flags2.z < 0.5) { return unavailable_pattern(uv); }
+      return c_esri * subtle_shade;
+    }
+    case 12u: { // 1889 Meiji Map (2man)
+      if (u.flags2.w < 0.5) { return unavailable_pattern(uv); }
+      return c_meiji * subtle_shade;
+    }
+    case 13u: { // 1916 Taisho Map (00)
+      if (u.flags3.x < 0.5) { return unavailable_pattern(uv); }
+      return c_taisho * subtle_shade;
+    }
+    case 14u: { // 1938 WW2 Map (01)
+      if (u.flags3.y < 0.5) { return unavailable_pattern(uv); }
+      return c_ww2 * subtle_shade;
+    }
+    case 15u: { // 1946-58 Postwar Map (02)
+      if (u.flags3.z < 0.5) { return unavailable_pattern(uv); }
+      return c_postwar * subtle_shade;
+    }
+    case 16u: { // GSI 1987-90 gazo4
+      if (u.flags3.w < 0.5) { return unavailable_pattern(uv); }
+      return c_gazo4 * subtle_shade;
+    }
+    case 17u: { // GSI 2021 Leaf-Off nendophoto2021
+      if (u.flags4.x < 0.5) { return unavailable_pattern(uv); }
+      return c_nendo * subtle_shade;
+    }
+    case 18u: { // GSI Meiji Wetland / Landform (swale / lcm25k)
+      if (u.flags4.y < 0.5) { return unavailable_pattern(uv); }
+      return c_swale * subtle_shade;
+    }
+    case 19u: { // GSI Modern Topo std
+      if (u.flags4.z < 0.5) { return unavailable_pattern(uv); }
+      return c_gsistd * subtle_shade;
+    }
     default: { // GSI Today seamlessphoto (9u)
       if (u.flags2.x < 0.5) { return unavailable_pattern(uv); }
       return c_seaml * subtle_shade;
@@ -265,22 +321,31 @@ fn eval_layer(
 
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-  // Sample all aerial textures in uniform control flow
-  let c_usa10 = textureSample(tex_usa10, aerial_sampler, in.uv).rgb;
-  let c_old10 = textureSample(tex_old10, aerial_sampler, in.uv).rgb;
-  let c_gazo1 = textureSample(tex_gazo1, aerial_sampler, in.uv).rgb;
-  let c_seaml = textureSample(tex_seamless, aerial_sampler, in.uv).rgb;
+  // Sample all aerial & historical textures in uniform control flow
+  let c_usa10   = textureSample(tex_usa10, aerial_sampler, in.uv).rgb;
+  let c_old10   = textureSample(tex_old10, aerial_sampler, in.uv).rgb;
+  let c_gazo1   = textureSample(tex_gazo1, aerial_sampler, in.uv).rgb;
+  let c_seaml   = textureSample(tex_seamless, aerial_sampler, in.uv).rgb;
+  let c_esri    = textureSample(tex_esri_sat, aerial_sampler, in.uv).rgb;
+  let c_meiji   = textureSample(tex_meiji_map, aerial_sampler, in.uv).rgb;
+  let c_taisho  = textureSample(tex_taisho_map, aerial_sampler, in.uv).rgb;
+  let c_ww2     = textureSample(tex_ww2_map, aerial_sampler, in.uv).rgb;
+  let c_postwar = textureSample(tex_postwar_map, aerial_sampler, in.uv).rgb;
+  let c_gazo4   = textureSample(tex_gazo4, aerial_sampler, in.uv).rgb;
+  let c_nendo   = textureSample(tex_nendo2021, aerial_sampler, in.uv).rgb;
+  let c_swale   = textureSample(tex_swale_lcm, aerial_sampler, in.uv).rgb;
+  let c_gsistd  = textureSample(tex_gsi_std, aerial_sampler, in.uv).rgb;
 
   let gx = in.grid_coord.x;
   let gy = in.grid_coord.y;
   let n = compute_normal_metric(gx, gy);
 
-  var col = eval_layer(u.grid_dims.z, gx, gy, in.uv, n, c_usa10, c_old10, c_gazo1, c_seaml);
+  var col = eval_layer(u.grid_dims.z, gx, gy, in.uv, n, c_usa10, c_old10, c_gazo1, c_seaml, c_esri, c_meiji, c_taisho, c_ww2, c_postwar, c_gazo4, c_nendo, c_swale, c_gsistd);
 
   if (u.wipe_sun.x > 0.5) {
     let screen_norm_x = in.clip_pos.x / max(u.viewport.x, 1.0);
     if (screen_norm_x > u.wipe_sun.y) {
-      col = eval_layer(u.grid_dims.w, gx, gy, in.uv, n, c_usa10, c_old10, c_gazo1, c_seaml);
+      col = eval_layer(u.grid_dims.w, gx, gy, in.uv, n, c_usa10, c_old10, c_gazo1, c_seaml, c_esri, c_meiji, c_taisho, c_ww2, c_postwar, c_gazo4, c_nendo, c_swale, c_gsistd);
     }
     let dist_px = abs(screen_norm_x - u.wipe_sun.y) * u.viewport.x;
     if (dist_px < 1.5 * u.flags2.y) {

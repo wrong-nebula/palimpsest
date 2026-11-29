@@ -4,7 +4,20 @@ export type TemporalClass = 'Class A' | 'Class B' | 'Class C' | 'Rejected';
 export type TriageFilter = 'All' | 'Class A' | 'Class B' | 'Class C' | 'Rejected';
 export type UserAnnotation = 'Confirmed' | 'Natural' | 'Modern';
 
-export type AerialLayerKey = 'ort_USA10' | 'ort_old10' | 'gazo1' | 'seamlessphoto';
+export type AerialLayerKey =
+  | 'ort_USA10'
+  | 'ort_old10'
+  | 'gazo1'
+  | 'gazo4'
+  | 'seamlessphoto'
+  | 'nendo2021'
+  | 'esri_sat'
+  | 'meiji_map'
+  | 'taisho_map'
+  | 'ww2_map'
+  | 'postwar_map'
+  | 'swale_lcm'
+  | 'gsi_std';
 
 export type LayerId =
   | 'rrim'
@@ -17,7 +30,16 @@ export type LayerId =
   | 'ort_USA10'
   | 'ort_old10'
   | 'gazo1'
-  | 'seamlessphoto';
+  | 'gazo4'
+  | 'seamlessphoto'
+  | 'nendo2021'
+  | 'esri_sat'
+  | 'meiji_map'
+  | 'taisho_map'
+  | 'ww2_map'
+  | 'postwar_map'
+  | 'swale_lcm'
+  | 'gsi_std';
 
 export interface LayerMeta {
   id: LayerId;
@@ -29,17 +51,26 @@ export interface LayerMeta {
 }
 
 export const LAYER_OPTIONS: readonly LayerMeta[] = [
-  { id: 'rrim', label: 'Chiba RRIM', shortLabel: 'RRIM', shaderIndex: 0, isAerial: false },
+  { id: 'rrim', label: 'Chiba RRIM (0.5m LiDAR)', shortLabel: 'RRIM', shaderIndex: 0, isAerial: false },
   { id: 'raking_sun', label: 'Live Raking-Light Sun', shortLabel: 'Sun', shaderIndex: 1, isAerial: false },
   { id: 'svf', label: 'Zaksek SVF', shortLabel: 'SVF', shaderIndex: 2, isAerial: false },
-  { id: 'lrm', label: 'Hesse LRM', shortLabel: 'LRM', shaderIndex: 3, isAerial: false },
+  { id: 'lrm', label: 'Hesse LRM (Cut/Fill)', shortLabel: 'LRM', shaderIndex: 3, isAerial: false },
   { id: 'flow_violation', label: 'Drainage Violation', shortLabel: 'Flow', shaderIndex: 4, isAerial: false },
   { id: 'rho_gnd', label: 'Ground Confidence (rho_gnd)', shortLabel: 'rho_gnd', shaderIndex: 5, isAerial: false },
   { id: 'coverage', label: 'Survey coverage by density band', shortLabel: 'Coverage', shaderIndex: 10, isAerial: false },
-  { id: 'ort_USA10', label: 'GSI 1945 (ort_USA10)', shortLabel: '1945', shaderIndex: 6, isAerial: true, aerialKey: 'ort_USA10' },
-  { id: 'ort_old10', label: 'GSI 1965 (ort_old10)', shortLabel: '1965', shaderIndex: 7, isAerial: true, aerialKey: 'ort_old10' },
-  { id: 'gazo1', label: 'GSI 1975 (gazo1)', shortLabel: '1975', shaderIndex: 8, isAerial: true, aerialKey: 'gazo1' },
-  { id: 'seamlessphoto', label: 'GSI Today (seamlessphoto)', shortLabel: 'Today', shaderIndex: 9, isAerial: true, aerialKey: 'seamlessphoto' },
+  { id: 'meiji_map', label: '1889 Meiji 1:20k Survey (2man z=16)', shortLabel: '1889', shaderIndex: 12, isAerial: true, aerialKey: 'meiji_map' },
+  { id: 'taisho_map', label: '1916 Taishō Imperial Map (00 z=16)', shortLabel: '1916', shaderIndex: 13, isAerial: true, aerialKey: 'taisho_map' },
+  { id: 'ww2_map', label: '1938–45 WW2 Imperial Map (01 z=16)', shortLabel: '1938', shaderIndex: 14, isAerial: true, aerialKey: 'ww2_map' },
+  { id: 'postwar_map', label: '1946–58 Postwar Topo (02 z=16)', shortLabel: '1952', shaderIndex: 15, isAerial: true, aerialKey: 'postwar_map' },
+  { id: 'ort_USA10', label: 'GSI 1945–50 US B-29 Aerial (ort_USA10)', shortLabel: '1945', shaderIndex: 6, isAerial: true, aerialKey: 'ort_USA10' },
+  { id: 'ort_old10', label: 'GSI 1961–69 Aerial (ort_old10 z=17)', shortLabel: '1965', shaderIndex: 7, isAerial: true, aerialKey: 'ort_old10' },
+  { id: 'gazo1', label: 'GSI 1974–78 Color Aerial (gazo1 z=17)', shortLabel: '1975', shaderIndex: 8, isAerial: true, aerialKey: 'gazo1' },
+  { id: 'gazo4', label: 'GSI 1987–90 Color Aerial (gazo4 z=17)', shortLabel: '1988', shaderIndex: 16, isAerial: true, aerialKey: 'gazo4' },
+  { id: 'nendo2021', label: 'GSI 2021 Leaf-Off Ortho (z=18)', shortLabel: '2021', shaderIndex: 17, isAerial: true, aerialKey: 'nendo2021' },
+  { id: 'seamlessphoto', label: 'GSI Seamless Ortho Today (z=18)', shortLabel: 'Ortho', shaderIndex: 9, isAerial: true, aerialKey: 'seamlessphoto' },
+  { id: 'esri_sat', label: 'Satellite (Esri World Imagery z=18)', shortLabel: 'Sat', shaderIndex: 11, isAerial: true, aerialKey: 'esri_sat' },
+  { id: 'swale_lcm', label: 'Meiji Wetland & Landform (swale/lcm25k)', shortLabel: 'Swale', shaderIndex: 18, isAerial: true, aerialKey: 'swale_lcm' },
+  { id: 'gsi_std', label: 'GSI Modern Topo Map (std z=17)', shortLabel: 'GSI', shaderIndex: 19, isAerial: true, aerialKey: 'gsi_std' },
 ] as const;
 
 export interface StudyZoneInfo {
@@ -106,7 +137,7 @@ export interface CandidateRecord {
   osm_match: string | null;
   historical_notes: string;
   pack_file: string | null;
-  textures: Record<AerialLayerKey, string | null>;
+  textures: Partial<Record<AerialLayerKey, string | null>>;
 }
 
 export interface CandidatesJson {

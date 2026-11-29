@@ -32,6 +32,8 @@
         </div>
 
         <div class="topbar-actions">
+          <a class="btn" href="./symbol_labeler_r5.html" target="_blank" rel="noopener" title="Open Round-5 Class-Balancing Voter (Castles ⛫ · Burial Mounds ∴ · Pre-War Schools 文)">Vote R5 (⛫/∴/文) ↗</a>
+          <a class="btn" href="./shrine_atlas.html" target="_blank" rel="noopener" title="Open 2D Satellite, Historical Map &amp; Shrine/Haison Atlas">Satellite Atlas ↗</a>
           <button class="btn" id="btn-side-by-side" title="Compare survivor side-by-side with a rejected artifact">Side-by-Side</button>
           <button class="btn" id="btn-caliper" title="Click-and-drag 1-D elevation &amp; density caliper (or Shift+Drag)">Caliper</button>
           <label class="chk-label" title="Only export Confirmed annotations">
@@ -153,6 +155,11 @@
             <div class="sec-subrow" id="split-slider-row">
               <label for="slider-split-x">Wipe <span class="mono-val" id="val-split-x">50%</span></label>
               <input type="range" id="slider-split-x" min="0" max="100" value="50" step="1" />
+            </div>
+            <div class="chip-row" style="margin-top:6px">
+              <button class="chip" data-layer-preset="esri_sat">Satellite</button>
+              <button class="chip" data-layer-preset="sat_wipe">Sat ⇄ RRIM</button>
+              <button class="chip" data-layer-preset="meiji_wipe">1889 ⇄ RRIM</button>
             </div>
             <div id="coverage-legend" class="coverage-legend hidden"></div>
             <a class="coverage-map-link hidden" id="coverage-map-link" href="./data/coverage_map.html" target="_blank" rel="noopener">Open basin coverage map ↗</a>

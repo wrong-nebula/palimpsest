@@ -10,7 +10,7 @@ import terrainWgsl from '../shaders/terrain.wgsl?raw';
 import canopyWgsl from '../shaders/canopy.wgsl?raw';
 import overlayWgsl from '../shaders/overlay.wgsl?raw';
 
-const UNIFORM_BYTES = 176;
+const UNIFORM_BYTES = 208;
 const OVERLAY_UNIFORM_BYTES = 64;
 
 function layerIdToShaderIndex(id: RenderParams['primaryLayer']): number {
@@ -74,6 +74,15 @@ export class WebGpuContext {
         { binding: 4, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
         { binding: 5, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
         { binding: 6, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+        { binding: 7, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+        { binding: 8, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+        { binding: 9, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+        { binding: 10, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+        { binding: 11, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+        { binding: 12, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+        { binding: 13, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+        { binding: 14, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+        { binding: 15, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
       ],
     });
 
@@ -198,7 +207,16 @@ export class TerrainBenchViewport {
     ort_USA10: false,
     ort_old10: false,
     gazo1: false,
+    gazo4: false,
     seamlessphoto: false,
+    nendo2021: false,
+    esri_sat: false,
+    meiji_map: false,
+    taisho_map: false,
+    ww2_map: false,
+    postwar_map: false,
+    swale_lcm: false,
+    gsi_std: false,
   };
 
   private terrainBindGroup: GPUBindGroup | null = null;
@@ -314,8 +332,22 @@ export class TerrainBenchViewport {
       );
     }
 
-    // Upload aerial textures
-    const keys: AerialLayerKey[] = ['ort_USA10', 'ort_old10', 'gazo1', 'seamlessphoto'];
+    // Upload aerial & live satellite/historical textures
+    const keys: AerialLayerKey[] = [
+      'ort_USA10',
+      'ort_old10',
+      'gazo1',
+      'gazo4',
+      'seamlessphoto',
+      'nendo2021',
+      'esri_sat',
+      'meiji_map',
+      'taisho_map',
+      'ww2_map',
+      'postwar_map',
+      'swale_lcm',
+      'gsi_std',
+    ];
     for (const key of keys) {
       const bmp = data.textures[key];
       if (bmp) {
@@ -353,6 +385,15 @@ export class TerrainBenchViewport {
         { binding: 4, resource: getView('ort_old10') },
         { binding: 5, resource: getView('gazo1') },
         { binding: 6, resource: getView('seamlessphoto') },
+        { binding: 7, resource: getView('esri_sat') },
+        { binding: 8, resource: getView('meiji_map') },
+        { binding: 9, resource: getView('taisho_map') },
+        { binding: 10, resource: getView('ww2_map') },
+        { binding: 11, resource: getView('postwar_map') },
+        { binding: 12, resource: getView('gazo4') },
+        { binding: 13, resource: getView('nendo2021') },
+        { binding: 14, resource: getView('swale_lcm') },
+        { binding: 15, resource: getView('gsi_std') },
       ],
     });
 
@@ -520,8 +561,18 @@ export class TerrainBenchViewport {
 
     this.uniformF32[40] = this.textureFlags.seamlessphoto ? 1.0 : 0.0;
     this.uniformF32[41] = dpr;
-    this.uniformF32[42] = 0;
-    this.uniformF32[43] = 0;
+    this.uniformF32[42] = this.textureFlags.esri_sat ? 1.0 : 0.0;
+    this.uniformF32[43] = this.textureFlags.meiji_map ? 1.0 : 0.0;
+
+    this.uniformF32[44] = this.textureFlags.taisho_map ? 1.0 : 0.0;
+    this.uniformF32[45] = this.textureFlags.ww2_map ? 1.0 : 0.0;
+    this.uniformF32[46] = this.textureFlags.postwar_map ? 1.0 : 0.0;
+    this.uniformF32[47] = this.textureFlags.gazo4 ? 1.0 : 0.0;
+
+    this.uniformF32[48] = this.textureFlags.nendo2021 ? 1.0 : 0.0;
+    this.uniformF32[49] = this.textureFlags.swale_lcm ? 1.0 : 0.0;
+    this.uniformF32[50] = this.textureFlags.gsi_std ? 1.0 : 0.0;
+    this.uniformF32[51] = 0.0;
 
     this.gpu.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniformData);
     this.gpu.device.queue.writeBuffer(

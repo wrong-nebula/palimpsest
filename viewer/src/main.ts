@@ -25,10 +25,19 @@ const LAYER_LEGENDS: Record<LayerId, string> = {
   flow_violation: 'Drainage Violation: Slate (0.0) -> Purple -> Orange -> Yellow (1.0)',
   coverage: 'Local density below 0.5 pts/m² is excluded. Other colors show the 16 m mean.',
   rho_gnd: 'Ground Confidence: RED WARNING < 0.5 pts/m² (TIN hallucination risk)',
-  ort_USA10: 'GSI 1945 (ort_USA10) draped on 0.5m bare-earth mesh',
-  ort_old10: 'GSI 1965 (ort_old10) draped on 0.5m bare-earth mesh',
-  gazo1: 'GSI 1975 (gazo1) draped on 0.5m bare-earth mesh',
-  seamlessphoto: 'GSI Today (seamlessphoto) draped on 0.5m bare-earth mesh',
+  ort_USA10: 'GSI 1945–50 US B-29 (ort_USA10, z=17) draped on 0.5m bare-earth mesh',
+  ort_old10: 'GSI 1961–69 Monochrome (ort_old10, z=17) draped on 0.5m bare-earth mesh',
+  gazo1: 'GSI 1974–78 Color Aerial (gazo1, z=17) draped on 0.5m bare-earth mesh',
+  gazo4: 'GSI 1987–90 Color Aerial (gazo4, z=17) draped on 0.5m bare-earth mesh',
+  nendo2021: 'GSI 2021 Leaf-Off Ortho (nendophoto2021, z=18) draped on 0.5m bare-earth mesh',
+  seamlessphoto: 'GSI Ortho Today (seamlessphoto, z=18) draped on 0.5m bare-earth mesh',
+  esri_sat: 'Live Satellite (Esri World Imagery, z=18) draped on 0.5m bare-earth mesh',
+  meiji_map: '1889 Meiji 1:20,000 Survey (Konjakumap 2man, native z=16) draped on 0.5m bare-earth mesh',
+  taisho_map: '1916 Taishō Imperial Survey (Konjakumap 00, native z=16) draped on 0.5m bare-earth mesh',
+  ww2_map: '1938–45 WW2 Imperial Survey (Konjakumap 01, native z=16) draped on 0.5m bare-earth mesh',
+  postwar_map: '1946–58 Immediate Postwar Survey (Konjakumap 02, native z=16) draped on 0.5m bare-earth mesh',
+  swale_lcm: 'GSI Meiji Wetland & 1:25k Landform Classification (swale / lcm25k, z=16) on 0.5m mesh',
+  gsi_std: 'GSI Modern Topographic Map (std, z=17) draped on 0.5m bare-earth mesh',
 };
 
 function classBadgeClass(tc: CandidateRecord['temporal_class']): string {
@@ -304,7 +313,9 @@ async function bootstrap(): Promise<void> {
         (primaryData.textures.ort_USA10 ||
           primaryData.textures.ort_old10 ||
           primaryData.textures.gazo1 ||
-          primaryData.textures.seamlessphoto)
+          primaryData.textures.seamlessphoto ||
+          primaryData.textures.esri_sat ||
+          primaryData.textures.meiji_map)
     );
     const gsiAvailInZone = (manifest.study_zone?.gsi_layers_available?.length ?? 0) > 0;
     const aerialSelected =
@@ -312,9 +323,22 @@ async function bootstrap(): Promise<void> {
       (renderParams.splitEnabled &&
         LAYER_OPTIONS.find((l) => l.id === renderParams.compareLayer)?.isAerial);
 
+    const esriActive =
+      renderParams.primaryLayer === 'esri_sat' ||
+      (renderParams.splitEnabled && renderParams.compareLayer === 'esri_sat');
+    const kjLayers = ['meiji_map', 'taisho_map', 'ww2_map', 'postwar_map'];
+    const meijiActive =
+      kjLayers.includes(renderParams.primaryLayer) ||
+      (renderParams.splitEnabled && kjLayers.includes(renderParams.compareLayer));
+
+    const baseAttr = manifest.study_zone?.gsi_attribution || '出典：国土地理院 (Geospatial Information Authority of Japan)';
+    const parts = [baseAttr];
+    if (esriActive) parts.push('Imagery © Esri, Maxar, Earthstar Geographics');
+    if (meijiActive) parts.push('旧版地図：今昔マップ on the web (谷謙二)');
+    gsiCredit.textContent = parts.join(' · ');
     gsiCredit.classList.toggle('hidden', !(hasAnyAerial || gsiAvailInZone || aerialSelected));
 
-    const usa10Missing = Boolean(primaryData && !primaryData.ortUsa10Available);
+    const usa10Missing = Boolean(primaryData && !primaryData.ortUsa10Available && renderParams.primaryLayer === 'ort_USA10');
     usa10Unavailable.classList.toggle('hidden', !usa10Missing);
   };
 
@@ -595,6 +619,30 @@ async function bootstrap(): Promise<void> {
     renderParams.splitX = Number(sliderSplitX.value) / 100;
     syncLayerUi();
   });
+
+  for (const presetBtn of document.querySelectorAll<HTMLButtonElement>('[data-layer-preset]')) {
+    presetBtn.addEventListener('click', () => {
+      const mode = presetBtn.dataset.layerPreset;
+      if (mode === 'esri_sat') {
+        renderParams.primaryLayer = 'esri_sat';
+        renderParams.splitEnabled = false;
+      } else if (mode === 'sat_wipe') {
+        renderParams.primaryLayer = 'esri_sat';
+        renderParams.compareLayer = 'rrim';
+        renderParams.splitEnabled = true;
+        renderParams.splitX = 0.5;
+      } else if (mode === 'meiji_wipe') {
+        renderParams.primaryLayer = 'meiji_map';
+        renderParams.compareLayer = 'rrim';
+        renderParams.splitEnabled = true;
+        renderParams.splitX = 0.5;
+      }
+      selectPrimaryLayer.value = renderParams.primaryLayer;
+      selectCompareLayer.value = renderParams.compareLayer;
+      chkSplitWipe.checked = renderParams.splitEnabled;
+      syncLayerUi();
+    });
+  }
 
   // Interactive Split Handle drag
   let draggingSplit = false;

@@ -161,22 +161,200 @@ async function fetchImageBitmapSafe(relativePath: string | null): Promise<ImageB
   }
 }
 
+function deg2tileFloat(lat: number, lon: number, z: number): { fx: number; fy: number } {
+  const n = Math.pow(2, z);
+  const rad = (lat * Math.PI) / 180;
+  const fx = ((lon + 180) / 360) * n;
+  const fy = ((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * n;
+  return { fx, fy };
+}
+
+async function stitchLiveMercatorMosaic(
+  candidate: CandidateRecord,
+  header: PlmpHeader,
+  z: number,
+  tileUrlFn: (z: number, x: number, y: number) => string
+): Promise<ImageBitmap | null> {
+  try {
+    // Exact metric offset between pack center and candidate coordinate
+    const packCenterX = header.x0 + 0.5 * header.nx * header.dx;
+    const packCenterY = header.y0 + 0.5 * header.ny * header.dx;
+    const shiftX = packCenterX - candidate.x_6676;
+    const shiftY = packCenterY - candidate.y_6676;
+    const halfWm = 0.5 * header.nx * header.dx;
+    const halfHm = 0.5 * header.ny * header.dx;
+
+    const metersPerDegLat = 110940.0;
+    const metersPerDegLon = 111319.5 * Math.cos((candidate.lat * Math.PI) / 180);
+
+    const northLat = candidate.lat + (shiftY + halfHm) / metersPerDegLat;
+    const southLat = candidate.lat + (shiftY - halfHm) / metersPerDegLat;
+    const westLon = candidate.lon + (shiftX - halfWm) / metersPerDegLon;
+    const eastLon = candidate.lon + (shiftX + halfWm) / metersPerDegLon;
+
+    const nw = deg2tileFloat(northLat, westLon, z);
+    const se = deg2tileFloat(southLat, eastLon, z);
+    const tx0 = Math.floor(nw.fx);
+    const ty0 = Math.floor(nw.fy);
+    const tx1 = Math.floor(se.fx);
+    const ty1 = Math.floor(se.fy);
+
+    const tileW = tx1 - tx0 + 1;
+    const tileH = ty1 - ty0 + 1;
+    if (tileW <= 0 || tileH <= 0 || tileW > 6 || tileH > 6) return null;
+
+    const mosaic = document.createElement('canvas');
+    mosaic.width = tileW * 256;
+    mosaic.height = tileH * 256;
+    const mctx = mosaic.getContext('2d');
+    if (!mctx) return null;
+
+    let fetchedCount = 0;
+    const jobs: Promise<void>[] = [];
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        jobs.push(
+          (async () => {
+            try {
+              const resp = await fetch(tileUrlFn(z, tx, ty), { mode: 'cors' });
+              if (!resp.ok) return;
+              const blob = await resp.blob();
+              if (blob.size < 600) return;
+              const bmp = await createImageBitmap(blob);
+              mctx.drawImage(bmp, (tx - tx0) * 256, (ty - ty0) * 256, 256, 256);
+              bmp.close();
+              fetchedCount++;
+            } catch {
+              // Ignore missing individual tiles
+            }
+          })()
+        );
+      }
+    }
+    await Promise.all(jobs);
+    if (fetchedCount === 0) return null;
+
+    const sx = (nw.fx - tx0) * 256;
+    const sy = (nw.fy - ty0) * 256;
+    const sw = Math.max(1, (se.fx - nw.fx) * 256);
+    const sh = Math.max(1, (se.fy - nw.fy) * 256);
+
+    const out = document.createElement('canvas');
+    out.width = 512;
+    out.height = 512;
+    const octx = out.getContext('2d');
+    if (!octx) return null;
+    octx.drawImage(mosaic, sx, sy, sw, sh, 0, 0, 512, 512);
+    return await createImageBitmap(out);
+  } catch {
+    return null;
+  }
+}
+
 export async function loadCandidateTextures(
-  candidate: CandidateRecord
+  candidate: CandidateRecord,
+  header: PlmpHeader
 ): Promise<AerialBitmapMap> {
-  const keys: AerialLayerKey[] = ['ort_USA10', 'ort_old10', 'gazo1', 'seamlessphoto'];
+  const staticKeys: AerialLayerKey[] = ['ort_USA10', 'ort_old10', 'gazo1', 'seamlessphoto'];
   const entries = await Promise.all(
-    keys.map(async (key) => {
+    staticKeys.map(async (key) => {
       const path = candidate.textures?.[key] ?? null;
       const bitmap = await fetchImageBitmapSafe(path);
-      return [key, bitmap] as const;
+      if (bitmap) return [key, bitmap] as const;
+      // Live dynamic XYZ fallback from GSI Japan when static texture is absent
+      const ext = key === 'gazo1' || key === 'seamlessphoto' ? 'jpg' : 'png';
+      const zoom = key === 'seamlessphoto' ? 18 : 17;
+      const liveBmp = await stitchLiveMercatorMosaic(
+        candidate,
+        header,
+        zoom,
+        (z, x, y) => `https://cyberjapandata.gsi.go.jp/xyz/${key}/${z}/${x}/${y}.${ext}`
+      );
+      return [key, liveBmp] as const;
     })
   );
+
+  // Live Satellite + Full Konjakumap Time-Series (z=16 native!) + Historical/Leaf-Off Aerials + Meiji Wetland/Landform
+  const [esriBmp, meijiBmp, taishoBmp, ww2Bmp, postwarBmp, gazo4Bmp, nendo2021Bmp, swaleBmp, gsiStdBmp] = await Promise.all([
+    stitchLiveMercatorMosaic(
+      candidate,
+      header,
+      18,
+      (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`
+    ),
+    stitchLiveMercatorMosaic(
+      candidate,
+      header,
+      16,
+      (z, x, y) => `https://ktgis.net/kjmapw/kjtilemap/hamamatsu/2man/${z}/${x}/${(1 << z) - y - 1}.png`
+    ),
+    stitchLiveMercatorMosaic(
+      candidate,
+      header,
+      16,
+      (z, x, y) => `https://ktgis.net/kjmapw/kjtilemap/hamamatsu/00/${z}/${x}/${(1 << z) - y - 1}.png`
+    ),
+    stitchLiveMercatorMosaic(
+      candidate,
+      header,
+      16,
+      (z, x, y) => `https://ktgis.net/kjmapw/kjtilemap/hamamatsu/01/${z}/${x}/${(1 << z) - y - 1}.png`
+    ),
+    stitchLiveMercatorMosaic(
+      candidate,
+      header,
+      16,
+      (z, x, y) => `https://ktgis.net/kjmapw/kjtilemap/hamamatsu/02/${z}/${x}/${(1 << z) - y - 1}.png`
+    ),
+    stitchLiveMercatorMosaic(
+      candidate,
+      header,
+      17,
+      (z, x, y) => `https://cyberjapandata.gsi.go.jp/xyz/gazo4/${z}/${x}/${y}.jpg`
+    ),
+    stitchLiveMercatorMosaic(
+      candidate,
+      header,
+      18,
+      (z, x, y) => `https://cyberjapandata.gsi.go.jp/xyz/nendophoto2021/${z}/${x}/${y}.png`
+    ),
+    (async () => {
+      const sw = await stitchLiveMercatorMosaic(
+        candidate,
+        header,
+        16,
+        (z, x, y) => `https://cyberjapandata.gsi.go.jp/xyz/swale/${z}/${x}/${y}.png`
+      );
+      if (sw) return sw;
+      return await stitchLiveMercatorMosaic(
+        candidate,
+        header,
+        16,
+        (z, x, y) => `https://cyberjapandata.gsi.go.jp/xyz/lcm25k_2012/${z}/${x}/${y}.png`
+      );
+    })(),
+    stitchLiveMercatorMosaic(
+      candidate,
+      header,
+      17,
+      (z, x, y) => `https://cyberjapandata.gsi.go.jp/xyz/std/${z}/${x}/${y}.png`
+    ),
+  ]);
+
   return {
     ort_USA10: entries[0][1],
     ort_old10: entries[1][1],
     gazo1: entries[2][1],
+    gazo4: gazo4Bmp,
     seamlessphoto: entries[3][1],
+    nendo2021: nendo2021Bmp,
+    esri_sat: esriBmp,
+    meiji_map: meijiBmp ?? gsiStdBmp,
+    taisho_map: taishoBmp,
+    ww2_map: ww2Bmp,
+    postwar_map: postwarBmp,
+    swale_lcm: swaleBmp,
+    gsi_std: gsiStdBmp,
   };
 }
 
@@ -217,11 +395,9 @@ export async function loadCandidateData(
   if (!candidate.pack_file) {
     throw new Error(`Candidate ${candidate.candidate_id} has no pack_file`);
   }
-  const [pack, textures] = await Promise.all([
-    fetchPlmpPack(candidate.pack_file),
-    loadCandidateTextures(candidate),
-  ]);
-  const ortUsa10Available = Boolean(candidate.textures?.ort_USA10 && textures.ort_USA10);
+  const pack = await fetchPlmpPack(candidate.pack_file);
+  const textures = await loadCandidateTextures(candidate, pack.header);
+  const ortUsa10Available = Boolean(textures.ort_USA10);
   return {
     candidate,
     pack,

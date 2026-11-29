@@ -7,3 +7,6 @@ viewer/dist/
 viewer/public/data
 /data/
 *.log
+
+# Shrines pipeline: generated outputs, models and caches stay local
+experiments/shrines/colab_outputs/

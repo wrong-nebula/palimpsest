@@ -1,0 +1,362 @@
+[
+  {
+    "name": "首都圏",
+    "folder": "tokyo50",
+    "lat": 35.681287,
+    "lon": 139.763231
+  },
+  {
+    "name": "中京圏",
+    "folder": "chukyo",
+    "lat": 35.172883,
+    "lon": 136.889812
+  },
+  {
+    "name": "京阪神圏",
+    "folder": "keihansin",
+    "lat": 34.698777,
+    "lon": 135.49781
+  },
+  {
+    "name": "東北地方太平洋岸",
+    "folder": "tohoku_pacific_coast",
+    "lat": 38.260091,
+    "lon": 140.883064
+  },
+  {
+    "name": "関東",
+    "folder": "kanto",
+    "lat": 35.905879,
+    "lon": 139.62161
+  },
+  {
+    "name": "札幌",
+    "folder": "sapporo",
+    "lat": 43.062057,
+    "lon": 141.354231
+  },
+  {
+    "name": "旭川",
+    "folder": "asahikawa",
+    "lat": 43.776,
+    "lon": 142.354
+  },
+  {
+    "name": "釧路",
+    "folder": "kushiro",
+    "lat": 42.98431,
+    "lon": 144.37537
+  },
+  {
+    "name": "帯広",
+    "folder": "obihiro",
+    "lat": 42.92526,
+    "lon": 143.18443
+  },
+  {
+    "name": "苫小牧",
+    "folder": "tomakomai",
+    "lat": 42.651641,
+    "lon": 141.61749
+  },
+  {
+    "name": "室蘭",
+    "folder": "muroran",
+    "lat": 42.35296,
+    "lon": 140.99148
+  },
+  {
+    "name": "函館",
+    "folder": "hakodate",
+    "lat": 41.788,
+    "lon": 140.73
+  },
+  {
+    "name": "青森",
+    "folder": "aomori",
+    "lat": 40.82563,
+    "lon": 140.7383
+  },
+  {
+    "name": "弘前",
+    "folder": "hirosaki",
+    "lat": 40.60731,
+    "lon": 140.46582
+  },
+  {
+    "name": "盛岡",
+    "folder": "morioka",
+    "lat": 39.706,
+    "lon": 141.153
+  },
+  {
+    "name": "岩手県南",
+    "folder": "iwatekennan",
+    "lat": 39.14005,
+    "lon": 141.13964
+  },
+  {
+    "name": "仙台",
+    "folder": "sendai",
+    "lat": 38.260563,
+    "lon": 140.877571
+  },
+  {
+    "name": "秋田",
+    "folder": "akita",
+    "lat": 39.722,
+    "lon": 140.122
+  },
+  {
+    "name": "山形",
+    "folder": "yamagata",
+    "lat": 38.248,
+    "lon": 140.328
+  },
+  {
+    "name": "米沢",
+    "folder": "yonezawa",
+    "lat": 37.91075,
+    "lon": 140.10801
+  },
+  {
+    "name": "庄内",
+    "folder": "syonai",
+    "lat": 38.911,
+    "lon": 139.8401
+  },
+  {
+    "name": "福島",
+    "folder": "fukushima",
+    "lat": 37.7538,
+    "lon": 140.456571
+  },
+  {
+    "name": "会津",
+    "folder": "aizu",
+    "lat": 37.48794,
+    "lon": 139.92943
+  },
+  {
+    "name": "新潟",
+    "folder": "niigata",
+    "lat": 37.918,
+    "lon": 139.047
+  },
+  {
+    "name": "金沢・富山",
+    "folder": "kanazawa",
+    "lat": 36.645,
+    "lon": 136.916
+  },
+  {
+    "name": "能登",
+    "folder": "noto",
+    "lat": 36.7916627,
+    "lon": 136.8124994
+  },
+  {
+    "name": "福井",
+    "folder": "fukui",
+    "lat": 36.0622,
+    "lon": 136.222
+  },
+  {
+    "name": "長野",
+    "folder": "nagano",
+    "lat": 36.646385,
+    "lon": 138.2004551
+  },
+  {
+    "name": "松本",
+    "folder": "matsumoto",
+    "lat": 36.23749,
+    "lon": 137.9617
+  },
+  {
+    "name": "伊那",
+    "folder": "ina",
+    "lat": 35.66455,
+    "lon": 137.92455
+  },
+  {
+    "name": "浜松・豊橋",
+    "folder": "hamamatsu",
+    "lat": 34.733,
+    "lon": 137.59
+  },
+  {
+    "name": "津",
+    "folder": "tsu",
+    "lat": 34.72243,
+    "lon": 136.50972
+  },
+  {
+    "name": "伊賀",
+    "folder": "iga",
+    "lat": 34.76249,
+    "lon": 136.13304
+  },
+  {
+    "name": "近江",
+    "folder": "omi",
+    "lat": 35.26917,
+    "lon": 136.26133
+  },
+  {
+    "name": "姫路",
+    "folder": "himeji",
+    "lat": 34.82,
+    "lon": 134.69
+  },
+  {
+    "name": "和歌山",
+    "folder": "wakayama",
+    "lat": 34.23,
+    "lon": 135.172
+  },
+  {
+    "name": "鳥取",
+    "folder": "tottori",
+    "lat": 35.4993,
+    "lon": 134.2139
+  },
+  {
+    "name": "松江・米子",
+    "folder": "matsue",
+    "lat": 35.46,
+    "lon": 133.06
+  },
+  {
+    "name": "岡山・福山",
+    "folder": "okayama",
+    "lat": 34.64,
+    "lon": 133.841
+  },
+  {
+    "name": "広島",
+    "folder": "hiroshima",
+    "lat": 34.396362,
+    "lon": 132.452602
+  },
+  {
+    "name": "周南",
+    "folder": "shunan",
+    "lat": 34.05159,
+    "lon": 131.80641
+  },
+  {
+    "name": "山口",
+    "folder": "yamaguchi",
+    "lat": 34.08565,
+    "lon": 131.39568
+  },
+  {
+    "name": "徳島",
+    "folder": "tokushima",
+    "lat": 34.0836,
+    "lon": 134.552
+  },
+  {
+    "name": "高松",
+    "folder": "takamatsu",
+    "lat": 34.3458,
+    "lon": 134.0494
+  },
+  {
+    "name": "松山",
+    "folder": "matsuyama",
+    "lat": 33.84,
+    "lon": 132.76
+  },
+  {
+    "name": "東予",
+    "folder": "toyo",
+    "lat": 33.95421,
+    "lon": 133.285875
+  },
+  {
+    "name": "高知",
+    "folder": "kochi",
+    "lat": 33.5627,
+    "lon": 133.5413
+  },
+  {
+    "name": "福岡・北九州",
+    "folder": "fukuoka",
+    "lat": 33.739,
+    "lon": 130.613
+  },
+  {
+    "name": "佐賀・久留米",
+    "folder": "saga",
+    "lat": 33.2053,
+    "lon": 130.38466
+  },
+  {
+    "name": "長崎",
+    "folder": "nagasaki",
+    "lat": 32.746,
+    "lon": 129.876
+  },
+  {
+    "name": "佐世保",
+    "folder": "sasebo",
+    "lat": 33.156,
+    "lon": 129.733
+  },
+  {
+    "name": "大牟田・島原",
+    "folder": "omuta",
+    "lat": 33.0319,
+    "lon": 130.434837
+  },
+  {
+    "name": "熊本",
+    "folder": "kumamoto",
+    "lat": 32.80553,
+    "lon": 130.70628
+  },
+  {
+    "name": "八代",
+    "folder": "yatsushiro",
+    "lat": 32.50802,
+    "lon": 130.60289
+  },
+  {
+    "name": "大分",
+    "folder": "oita",
+    "lat": 33.235,
+    "lon": 131.606
+  },
+  {
+    "name": "延岡",
+    "folder": "nobeoka",
+    "lat": 32.58078,
+    "lon": 131.66398
+  },
+  {
+    "name": "宮崎",
+    "folder": "miyazaki",
+    "lat": 31.9091,
+    "lon": 131.424
+  },
+  {
+    "name": "都城",
+    "folder": "miyakonojyou",
+    "lat": 31.71882,
+    "lon": 131.06501
+  },
+  {
+    "name": "鹿児島",
+    "folder": "kagoshima",
+    "lat": 31.58,
+    "lon": 130.55
+  },
+  {
+    "name": "沖縄本島南部",
+    "folder": "okinawas",
+    "lat": 26.212319,
+    "lon": 127.68096
+  }
+]

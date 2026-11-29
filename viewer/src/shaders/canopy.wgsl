@@ -7,6 +7,8 @@ struct Uniforms {
   viewport: vec4<f32>,      // x = width_px, y = height_px, z = peel, w = point_size_m
   flags: vec4<f32>,
   flags2: vec4<f32>,
+  flags3: vec4<f32>,
+  flags4: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
