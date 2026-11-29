@@ -187,7 +187,8 @@
     "1m LiDAR Red-Relief": "1m LiDAR 赤色立体図",
     "Verified subset (N = 647)": "検証済みサブセット (N = 647)",
     "Synthetic Injection Trial 08OC7981 →": "合成注入試験 08OC7981 →",
-    "✓ Dataset Ground Truth: Verified": "✓ データセットの正解: 検証済み"
+    "✓ Dataset Ground Truth: Verified": "✓ データセットの正解: 検証済み",
+    "Exact location withheld (≈1 km)": "正確な位置は非公開（約1 km単位に丸めています）"
   },
   "classes": {
     "Shrine": "神社",
