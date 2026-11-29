@@ -10,3 +10,9 @@ viewer/public/data
 
 # Shrines pipeline: generated outputs, models and caches stay local
 experiments/shrines/colab_outputs/
+
+# Exact site positions stay local: human votes, training banks, reference site lists
+experiments/shrines/confirmed_human_dataset.json
+experiments/shrines/*_augmented_training_bank.json
+experiments/shrines/*_human_votes.json
+experiments/shrines/abandoned_reference_sites.json

@@ -1,0 +1,1546 @@
+<!doctype html>
+<html lang="en">
+<head><!--coords-approx-->
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Palimpsest</title>
+  <meta name="description" content="Sub-canopy 1 m LiDAR Red-Relief and historical cartography of Japan." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect x='3' y='3' width='18' height='18' rx='3' fill='%23a8382b'/><circle cx='12' cy='12' r='4.2' fill='%23f6f4ee'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Shippori+Mincho:wght@500;600&display=swap" rel="stylesheet" />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f6f4ee;
+      --paper-subtle: #ece8de;
+      --surface: #fbfaf6;
+      --ink: #171c19;
+      --ink-secondary: #414a45;
+      --ink-muted: #555e58;
+      --line: rgba(23, 28, 25, 0.12);
+      --line-strong: rgba(23, 28, 25, 0.22);
+      --accent: #a8382b;
+      --accent-wash: rgba(168, 56, 43, 0.09);
+      --forest: #1f473b;
+
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+      --font-jp: "Shippori Mincho", "Hiragino Mincho ProN", Georgia, serif;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    ::selection {
+      background: rgba(168, 56, 43, 0.16);
+      color: var(--ink);
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(23, 28, 25, 0.18);
+      border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(23, 28, 25, 0.32); }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 400 14px/1.5 var(--font-sans);
+      caret-color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--ink);
+      text-underline-offset: 0.24em;
+      text-decoration-thickness: 1px;
+      text-decoration-color: var(--line-strong);
+      transition: color 150ms ease, text-decoration-color 150ms ease;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      a:hover {
+        color: var(--accent);
+        text-decoration-color: var(--accent);
+      }
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .icon {
+      width: 13px;
+      height: 13px;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .wrap {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 0 clamp(12px, 2.2vw, 28px);
+    }
+
+    /* Ultra-minimal Top Bar */
+    .topbar {
+      border-bottom: 1px solid var(--line);
+      background: rgba(246, 244, 238, 0.90);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 1100;
+    }
+    .topbar-inner {
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .seal {
+      width: 19px;
+      height: 19px;
+      border-radius: 4px;
+      border: 1.25px solid var(--accent);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font: 600 9.5px/1 var(--font-jp);
+    }
+    .brand-count {
+      font: 400 11.5px/1 var(--font-mono);
+      color: var(--ink-muted);
+      letter-spacing: 0;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .nav-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      text-decoration: none;
+      white-space: nowrap;
+      transition: transform 150ms var(--ease-out), background-color 150ms ease, color 150ms ease;
+    }
+    .nav-item:active { transform: scale(0.97); }
+    @media (hover: hover) and (pointer: fine) {
+      .nav-item:hover {
+        background: var(--paper-subtle);
+        color: var(--ink);
+      }
+    }
+    .nav-item.primary {
+      background: var(--ink);
+      color: var(--paper);
+      padding: 5px 11px;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .nav-item.primary:hover {
+        background: #28302c;
+        color: #fff;
+      }
+    }
+
+    /* Observatory Frame — Immediately First in Viewport */
+    .observatory {
+      margin-top: 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--line);
+      background: var(--paper);
+    }
+
+    /* Clip-Path Sliding Tab Indicator */
+    .corridor-tabs-wrap {
+      position: relative;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .corridor-tabs-wrap::-webkit-scrollbar { display: none; }
+
+    .corridor-tabs-inner {
+      position: relative;
+      display: inline-flex;
+      width: max-content;
+    }
+    .corridor-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      width: max-content;
+    }
+    .corridor-tabs-overlay {
+      position: absolute;
+      inset: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      width: max-content;
+      background: var(--ink);
+      border-radius: 6px;
+      pointer-events: none;
+      clip-path: inset(0 86% 0 0 round 5px);
+      transition: clip-path 210ms var(--ease-out);
+    }
+    .c-tab {
+      appearance: none;
+      flex-shrink: 0;
+      background: transparent;
+      border: 0;
+      padding: 5px 9px;
+      border-radius: 5px;
+      font: 500 12px/1.2 var(--font-sans);
+      color: var(--ink-secondary);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 140ms var(--ease-out), color 150ms ease;
+    }
+    .c-tab:active { transform: scale(0.97); }
+    @media (hover: hover) and (pointer: fine) {
+      .c-tab:hover { color: var(--ink); }
+    }
+    .corridor-tabs-overlay .c-tab {
+      color: var(--paper);
+    }
+
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .quiet-select, .quiet-search {
+      appearance: none;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font: 400 12px/1.2 var(--font-sans);
+      height: 28px;
+      transition: border-color 150ms ease;
+    }
+    .quiet-select {
+      padding-right: 22px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%23414a45' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 6px center;
+      cursor: pointer;
+    }
+    .quiet-search { width: 150px; }
+    .quiet-search::placeholder { color: var(--ink-muted); }
+
+    .bm-seg {
+      display: inline-flex;
+      background: var(--paper-subtle);
+      padding: 2px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+    }
+    .bm-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      font: 500 11px/1 var(--font-sans);
+      padding: 4px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: transform 140ms var(--ease-out), background-color 150ms ease, color 150ms ease;
+    }
+    .bm-btn:active { transform: scale(0.97); }
+    .bm-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(23, 28, 25, 0.08);
+    }
+
+    /* Main Split Stage */
+    .stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 348px;
+      height: clamp(540px, calc(100vh - 116px), 780px);
+    }
+    .map-col {
+      position: relative;
+      height: 100%;
+      border-right: 1px solid var(--line);
+      background: #e6e4dc;
+    }
+    #japan-map {
+      width: 100%;
+      height: 100%;
+      background: #e6e4dc;
+    }
+
+    .map-hud-bottom {
+      position: absolute;
+      left: 10px;
+      bottom: 10px;
+      z-index: 650;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 9px;
+      border-radius: 5px;
+      background: rgba(251, 250, 246, 0.90);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid var(--line-strong);
+      font: 400 10.5px/1.3 var(--font-mono);
+      color: var(--ink-secondary);
+      pointer-events: none;
+    }
+    .legend-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding-left: 9px;
+      border-left: 1px solid var(--line);
+    }
+    .dot {
+      display: inline-block;
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 50%;
+      margin-right: 3px;
+      vertical-align: middle;
+    }
+
+    /* Right Inspector Column */
+    .inspector {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .dossier {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      transition: opacity 170ms var(--ease-out), filter 170ms var(--ease-out);
+    }
+    .dossier.is-swapping {
+      opacity: 0.68;
+      filter: blur(1.5px);
+    }
+    .dossier-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font: 500 10.5px/1.2 var(--font-mono);
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+    .dossier-class { color: var(--accent); }
+    .dossier-title {
+      font: 600 14.5px/1.34 var(--font-jp);
+      color: var(--ink);
+      margin: 0 0 3px;
+    }
+    .dossier-coord {
+      font: 400 11px/1.3 var(--font-mono);
+      color: var(--ink-muted);
+      margin: 0 0 10px;
+    }
+
+    /* Hardware-Accelerated Clip-Path Loupe */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+    .wipe-stage {
+      position: relative;
+      aspect-ratio: 1;
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      background: #1b201e;
+      user-select: none;
+      touch-action: none;
+      cursor: ew-resize;
+    }
+    .wipe-stage img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+    .wipe-top {
+      clip-path: inset(0 50% 0 0);
+      will-change: clip-path;
+    }
+    .wipe-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1.5px;
+      background: rgba(255, 255, 255, 0.92);
+      transform: translateX(-50%);
+      pointer-events: none;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.35);
+    }
+    .wipe-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(251, 250, 246, 0.95);
+      color: var(--ink);
+      border: 1px solid rgba(23, 28, 25, 0.25);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+      transform: translate(-50%, -50%);
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      transition: transform 150ms var(--ease-out);
+    }
+    .wipe-stage.dragging .wipe-knob {
+      transform: translate(-50%, -50%) scale(0.92);
+    }
+    .wipe-tag {
+      position: absolute;
+      bottom: 5px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: rgba(23, 28, 25, 0.74);
+      color: #f6f4ee;
+      font: 500 9px/1.2 var(--font-mono);
+      pointer-events: none;
+    }
+    .wipe-tag.left { left: 5px; }
+    .wipe-tag.right { right: 5px; }
+
+    .aerial-box {
+      position: relative;
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: #1b201e;
+    }
+    .aerial-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .dossier-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 29px;
+      padding: 0 9px;
+      border-radius: 5px;
+      font: 500 11.5px/1 var(--font-sans);
+      text-decoration: none;
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+      background: var(--paper);
+      transition: transform 150ms var(--ease-out), background-color 150ms ease;
+    }
+    .btn-action:active { transform: scale(0.97); }
+    @media (hover: hover) and (pointer: fine) {
+      .btn-action:hover { background: var(--paper-subtle); color: var(--ink); }
+    }
+    .btn-action.primary {
+      flex: 1;
+      background: var(--forest);
+      border-color: var(--forest);
+      color: #f6f4ee;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .btn-action.primary:hover { background: #17372d; color: #fff; }
+    }
+
+    /* Quiet Roster */
+    .roster-bar {
+      padding: 6px 14px;
+      border-bottom: 1px solid var(--line);
+      background: var(--paper);
+      display: flex;
+      justify-content: space-between;
+      font: 500 10.5px/1.2 var(--font-mono);
+      color: var(--ink-muted);
+    }
+    .roster {
+      flex: 1;
+      overflow-y: auto;
+    }
+    .r-row {
+      width: 100%;
+      text-align: left;
+      appearance: none;
+      background: transparent;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      padding: 7px 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      transition: background-color 140ms ease;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .r-row:hover { background: var(--paper); }
+    }
+    .r-row.active { background: var(--accent-wash); }
+    .r-row-code {
+      font: 400 10.5px/1.2 var(--font-mono);
+      color: var(--ink-muted);
+      flex-shrink: 0;
+      min-width: 68px;
+    }
+    .r-row.active .r-row-code {
+      color: var(--accent);
+      font-weight: 500;
+    }
+    .r-row-title {
+      font: 500 12.5px/1.35 var(--font-jp);
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+
+    /* Minimal Sections Below the Fold */
+    .section {
+      padding: 36px 0;
+      border-top: 1px solid var(--line);
+      margin-top: 28px;
+    }
+    .section + .section { margin-top: 0; }
+    .section-label {
+      font: 500 11px/1.2 var(--font-mono);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin: 0 0 14px;
+    }
+
+    .plates-ledger {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1px solid var(--line-strong);
+      border-left: 1px solid var(--line);
+    }
+    .plate-entry {
+      padding: 16px;
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .plate-wipe {
+      aspect-ratio: 1.24;
+      border-radius: 7px;
+    }
+    .plate-loc {
+      display: flex;
+      justify-content: space-between;
+      font: 400 10.5px/1.2 var(--font-mono);
+      color: var(--ink-muted);
+    }
+    .plate-entry h3 {
+      font: 600 14.5px/1.35 var(--font-jp);
+      margin: 2px 0 0;
+      color: var(--ink);
+    }
+    .plate-foot {
+      display: flex;
+      gap: 14px;
+      font-size: 12px;
+      font-weight: 500;
+      margin-top: auto;
+      padding-top: 2px;
+    }
+    .link-btn {
+      appearance: none;
+      background: none;
+      border: 0;
+      padding: 0;
+      font: inherit;
+      color: var(--ink);
+      text-decoration: underline;
+      text-underline-offset: 0.24em;
+      text-decoration-color: var(--line-strong);
+      cursor: pointer;
+      transition: color 150ms ease, transform 140ms var(--ease-out);
+    }
+    .link-btn:active { transform: scale(0.97); }
+    @media (hover: hover) and (pointer: fine) {
+      .link-btn:hover { color: var(--accent); text-decoration-color: var(--accent); }
+    }
+
+    /* Compact Metrics & Bench Row */
+    .metrics-row {
+      display: grid;
+      grid-template-columns: 1.35fr 0.65fr;
+      gap: 36px;
+      align-items: start;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    .data-table th, .data-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+    }
+    .data-table th {
+      font: 500 11px/1.2 var(--font-mono);
+      color: var(--ink-muted);
+      border-bottom: 1px solid var(--line-strong);
+    }
+    .data-table td.num-col, .data-table th.num-col {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .data-table tr.strong-row td {
+      font-weight: 600;
+      color: var(--ink);
+      background: rgba(31, 71, 59, 0.05);
+    }
+
+    .bench-box {
+      border-top: 1px solid var(--line-strong);
+      padding-top: 12px;
+    }
+    .bench-links {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 18px 0 28px;
+      font: 400 11.5px/1.4 var(--font-mono);
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* Leaflet Overrides */
+    .leaflet-control-zoom {
+      border: 1px solid var(--line-strong) !important;
+      box-shadow: 0 2px 8px rgba(23, 28, 25, 0.08) !important;
+      border-radius: 6px !important;
+      overflow: hidden;
+    }
+    .leaflet-control-zoom a {
+      background: rgba(251, 250, 246, 0.94) !important;
+      color: var(--ink) !important;
+      width: 27px !important;
+      height: 27px !important;
+      line-height: 27px !important;
+      font-size: 15px !important;
+      text-decoration: none !important;
+    }
+    .leaflet-control-attribution {
+      background: rgba(246, 244, 238, 0.78) !important;
+      font-size: 9.5px !important;
+      color: var(--ink-muted) !important;
+    }
+    .leaflet-tooltip {
+      background: rgba(23, 28, 25, 0.92);
+      color: #f6f4ee;
+      border: 0;
+      border-radius: 5px;
+      padding: 4px 8px;
+      font: 400 11.5px/1.35 var(--font-sans);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+    }
+    .leaflet-tooltip-top::before { border-top-color: rgba(23, 28, 25, 0.92); }
+
+    @media (max-width: 920px) {
+      .corridor-tabs-wrap {
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+        mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
+        padding-right: 16px;
+      }
+      .stage { grid-template-columns: 1fr; height: auto; }
+      .map-col { height: 420px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .inspector { max-height: 500px; }
+      .plates-ledger { grid-template-columns: repeat(2, 1fr); }
+      .metrics-row { grid-template-columns: 1fr; gap: 24px; }
+    }
+    @media (max-width: 680px) {
+      .nav-secondary { display: none; }
+      .legend-dots { display: none; }
+      .plates-ledger { grid-template-columns: 1fr; }
+      .quiet-search { width: 120px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .corridor-tabs-overlay,
+      .nav-item,
+      .c-tab,
+      .bm-btn,
+      .btn-action,
+      .wipe-knob {
+        transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease !important;
+      }
+      .nav-item:active,
+      .c-tab:active,
+      .bm-btn:active,
+      .btn-action:active,
+      .link-btn:active {
+        transform: none !important;
+      }
+      .dossier.is-swapping { filter: none; }
+    }
+  </style>
+<!--i18n-alt--><link rel="alternate" hreflang="en" href="./"><link rel="alternate" hreflang="ja" href="./ja/"><!--/i18n-alt--></head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top">
+        <span class="seal" aria-hidden="true">古層</span>
+        <span>PALIMPSEST</span>
+        <span class="brand-count" id="stat-total-sites">424</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a class="nav-item nav-secondary" href="#discoveries">Plates</a>
+        <a class="nav-item nav-secondary" href="./cards.html">X Cards</a>
+        <a class="nav-item nav-secondary" href="#validation">Metrics</a>
+        <a class="nav-item" href="./bench/" onclick="if(location.hostname==='127.0.0.1'||location.hostname==='localhost')this.href='./index.html'">3D Bench</a>
+        <!--i18n-switch--><a class="nav-item" href="./ja/" hreflang="ja" lang="ja" data-i18n-keep onclick="this.href=this.href.split('#')[0]+location.hash">日本語</a><!--/i18n-switch--><a class="nav-item nav-secondary" href="https://github.com/wrong-nebula/palimpsest" target="_blank" rel="noopener">
+          GitHub
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+        </a>
+        <a class="nav-item primary" href="./shrine_atlas.html">
+          Atlas
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="wrap">
+    <section class="observatory" id="japan-observatory" aria-label="Interactive map of Japan">
+      <div class="toolbar">
+        <div class="corridor-tabs-wrap">
+          <div class="corridor-tabs-inner">
+            <div class="corridor-tabs" id="corridor-tabs-base" role="tablist" aria-label="Corridors">
+              <button type="button" role="tab" aria-selected="true" class="c-tab" data-corridor="all">All Japan</button>
+              <button type="button" role="tab" aria-selected="false" class="c-tab" data-corridor="kyushu">Kyūshū</button>
+              <button type="button" role="tab" aria-selected="false" class="c-tab" data-corridor="setouchi">Setouchi</button>
+              <button type="button" role="tab" aria-selected="false" class="c-tab" data-corridor="kansai">Kansai</button>
+              <button type="button" role="tab" aria-selected="false" class="c-tab" data-corridor="chubu">Chūbu</button>
+              <button type="button" role="tab" aria-selected="false" class="c-tab" data-corridor="shizuoka">Shizuoka</button>
+              <button type="button" role="tab" aria-selected="false" class="c-tab" data-corridor="kanto">Kantō</button>
+              <button type="button" role="tab" aria-selected="false" class="c-tab" data-corridor="north">North</button>
+              <button type="button" role="tab" aria-selected="false" class="c-tab" data-corridor="okinawa">Okinawa</button>
+            </div>
+            <div class="corridor-tabs-overlay" id="corridor-tabs-clip" aria-hidden="true">
+              <span class="c-tab" data-corridor="all">All Japan</span>
+              <span class="c-tab" data-corridor="kyushu">Kyūshū</span>
+              <span class="c-tab" data-corridor="setouchi">Setouchi</span>
+              <span class="c-tab" data-corridor="kansai">Kansai</span>
+              <span class="c-tab" data-corridor="chubu">Chūbu</span>
+              <span class="c-tab" data-corridor="shizuoka">Shizuoka</span>
+              <span class="c-tab" data-corridor="kanto">Kantō</span>
+              <span class="c-tab" data-corridor="north">North</span>
+              <span class="c-tab" data-corridor="okinawa">Okinawa</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="toolbar-right">
+          <select id="class-select" class="quiet-select" aria-label="Filter by class">
+            <option value="all">All classes</option>
+            <option value="shrine_torii">⛩ Shrines</option>
+            <option value="temple_manji">卍 Temples</option>
+            <option value="burial_mound">∴ Mounds</option>
+            <option value="castle_ruin">Castles</option>
+            <option value="mine_quarry">Mines</option>
+            <option value="school_bun">文 Schools</option>
+            <option value="linear_earthwork">Earthworks</option>
+            <option value="megalith_iwakura">Iwakura</option>
+            <option value="haison_industrial">Haison</option>
+          </select>
+
+          <input
+            type="search"
+            id="site-search"
+            class="quiet-search"
+            placeholder="Search (/)"
+            aria-label="Filter sites"
+          />
+
+          <div class="bm-seg" role="group" aria-label="Basemap">
+            <button type="button" class="bm-btn active" data-bm="pale">Survey</button>
+            <button type="button" class="bm-btn" data-bm="relief">Relief</button>
+            <button type="button" class="bm-btn" data-bm="aerial">Aerial</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="map-col">
+          <div id="japan-map"></div>
+          <div class="map-hud-bottom">
+            <span id="cursor-graticule">≈35.45°N, 136.40°E · z5.5</span>
+            <span class="legend-dots">
+              <span><i class="dot" style="background:#c83e32"></i>Shrine</span>
+              <span><i class="dot" style="background:#2e6f95"></i>Temple</span>
+              <span><i class="dot" style="background:#217a6b"></i>Mound</span>
+              <span><i class="dot" style="background:#c26427"></i>Castle</span>
+              <span><i class="dot" style="background:#a37b1c"></i>Mine</span>
+            </span>
+          </div>
+        </div>
+
+        <aside class="inspector" aria-label="Selected site">
+          <div class="dossier" id="dossier-card">
+            <div class="dossier-meta">
+              <span id="d-code">W2-029</span>
+              <span class="dossier-class" id="d-badge">Castle / Mound</span>
+            </div>
+            <h1 class="dossier-title" id="d-title">篠栗町大字篠栗・樹林下 8方位完全閉合マウンド候補</h1>
+            <p class="dossier-coord" id="d-note">≈33.62°N, 130.54°E</p>
+
+            <div class="compare-grid">
+              <div class="wipe-stage" data-wipe tabindex="0" role="slider" aria-label="Historical map vs 1m LiDAR" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+                <img id="d-img-rel" src="./r6_crops/W2-029_rel.png" alt="1m LiDAR Red-Relief" />
+                <img id="d-img-hist" class="wipe-top" src="./r6_crops/W2-029_ctx.png" alt="Historical survey map" />
+                <div class="wipe-divider"></div>
+                <div class="wipe-knob" aria-hidden="true">
+                  <svg class="icon" style="width:11px;height:11px" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5m6-10 5 5-5 5"/></svg>
+                </div>
+                <span class="wipe-tag left" id="d-cap-hist">Map</span>
+                <span class="wipe-tag right">1 m LiDAR</span>
+              </div>
+
+              <div class="aerial-box">
+                <img id="d-img-ort" src="./r6_crops/W2-029_ort.png" alt="Modern aerial canopy" />
+                <span class="wipe-tag left">Canopy</span>
+              </div>
+            </div>
+
+            <div class="dossier-actions">
+              <a class="btn-action primary" id="d-open-atlas" href="./shrine_atlas.html#15/33.62/130.54/W2-029">
+                30-Layer Atlas
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+              </a>
+              <a class="btn-action" id="d-open-qchizu" href="https://maps.qchizu.jp/#15/33.62/130.54/&base=pale&ls=pale%7Cdem1a_cs&disp=11" target="_blank" rel="noopener">
+                Q地図
+                <svg class="icon" style="width:10px;height:10px" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+              </a>
+              <a class="btn-action" id="d-open-nabunken" href="https://heritagemap.nabunken.go.jp/?lat=33.62&lng=130.54&zoom=14" target="_blank" rel="noopener">
+                文化財
+                <svg class="icon" style="width:10px;height:10px" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+              </a>
+            </div>
+          </div>
+
+          <div class="roster-bar">
+            <span>Sites</span>
+            <span id="visible-counter">411 / 411</span>
+          </div>
+          <div class="roster" id="roster-list"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" id="discoveries">
+      <h2 class="section-label">Plates</h2>
+      <div class="plates-ledger">
+        <article class="plate-entry">
+          <div class="wipe-stage plate-wipe" data-wipe tabindex="0" role="slider" aria-label="Compare W2-029" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+            <img src="./r6_crops/W2-029_rel.png" alt="W2-029 1m LiDAR" loading="lazy" />
+            <img class="wipe-top" src="./r6_crops/W2-029_ctx.png" alt="W2-029 1930s map" loading="lazy" />
+            <div class="wipe-divider"></div>
+            <div class="wipe-knob" aria-hidden="true"><svg class="icon" style="width:11px;height:11px" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5m6-10 5 5-5 5"/></svg></div>
+            <span class="wipe-tag left">1930s</span>
+            <span class="wipe-tag right">1 m LiDAR</span>
+          </div>
+          <div>
+            <div class="plate-loc"><span>Sasaguri, Fukuoka</span><span>W2-029</span></div>
+            <h3>篠栗町・8方位完全閉合 山城主郭／古墳マウンド</h3>
+          </div>
+          <div class="plate-foot">
+            <button type="button" class="link-btn" onclick="focusSiteByCode('W2-029')">Map</button>
+            <a href="./shrine_atlas.html#15/33.62/130.54/W2-029">Atlas →</a>
+          </div>
+        </article>
+
+        <article class="plate-entry">
+          <div class="wipe-stage plate-wipe" data-wipe tabindex="0" role="slider" aria-label="Compare MM6-040" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+            <img src="./r6_crops/MM6-040_rel.png" alt="MM6-040 1m LiDAR" loading="lazy" />
+            <img class="wipe-top" src="./r6_crops/MM6-040_ctx.png" alt="MM6-040 pre-war map" loading="lazy" />
+            <div class="wipe-divider"></div>
+            <div class="wipe-knob" aria-hidden="true"><svg class="icon" style="width:11px;height:11px" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5m6-10 5 5-5 5"/></svg></div>
+            <span class="wipe-tag left">1930s</span>
+            <span class="wipe-tag right">1 m LiDAR</span>
+          </div>
+          <div>
+            <div class="plate-loc"><span>Miyawaka, Fukuoka</span><span>MM6-040</span></div>
+            <h3>宮若市倉久・戦前3坑口 樹林残存斜坑ポータル</h3>
+          </div>
+          <div class="plate-foot">
+            <button type="button" class="link-btn" onclick="focusSiteByCode('MM6-040')">Map</button>
+            <a href="./shrine_atlas.html#15/33.77/130.65/MM6-040">Atlas →</a>
+          </div>
+        </article>
+
+        <article class="plate-entry">
+          <div class="wipe-stage plate-wipe" data-wipe tabindex="0" role="slider" aria-label="Compare MM6-035" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+            <img src="./r6_crops/MM6-035_rel.png" alt="MM6-035 1m LiDAR" loading="lazy" />
+            <img class="wipe-top" src="./r6_crops/MM6-035_ctx.png" alt="MM6-035 historical map" loading="lazy" />
+            <div class="wipe-divider"></div>
+            <div class="wipe-knob" aria-hidden="true"><svg class="icon" style="width:11px;height:11px" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5m6-10 5 5-5 5"/></svg></div>
+            <span class="wipe-tag left">Meiji–Taishō</span>
+            <span class="wipe-tag right">1 m LiDAR</span>
+          </div>
+          <div>
+            <div class="plate-loc"><span>Nakama, Fukuoka</span><span>MM6-035</span></div>
+            <h3>中間市下大隈・遠賀川沖積地 竹林下独立丘陵古墳候補</h3>
+          </div>
+          <div class="plate-foot">
+            <button type="button" class="link-btn" onclick="focusSiteByCode('MM6-035')">Map</button>
+            <a href="./shrine_atlas.html#15/33.81/130.70/MM6-035">Atlas →</a>
+          </div>
+        </article>
+
+        <article class="plate-entry">
+          <div class="wipe-stage plate-wipe" data-wipe tabindex="0" role="slider" aria-label="Compare TD1-002" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+            <img src="./r6_crops/TD1-002_rel.png" alt="TD1-002 1m LiDAR" loading="lazy" />
+            <img class="wipe-top" src="./r6_crops/TD1-002_ctx.png" alt="TD1-002 1880s Rapid" loading="lazy" />
+            <div class="wipe-divider"></div>
+            <div class="wipe-knob" aria-hidden="true"><svg class="icon" style="width:11px;height:11px" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5m6-10 5 5-5 5"/></svg></div>
+            <span class="wipe-tag left">1880s</span>
+            <span class="wipe-tag right">1 m LiDAR</span>
+          </div>
+          <div>
+            <div class="plate-loc"><span>Kashiwa, Chiba</span><span>TD1-002</span></div>
+            <h3>柏市高田・江戸幕府小金牧「野馬土手」残存土塁</h3>
+          </div>
+          <div class="plate-foot">
+            <button type="button" class="link-btn" onclick="focusSiteByCode('TD1-002')">Map</button>
+            <a href="./shrine_atlas.html#15/35.86/139.95/TD1-002">Atlas →</a>
+          </div>
+        </article>
+
+        <article class="plate-entry">
+          <div class="wipe-stage plate-wipe" data-wipe tabindex="0" role="slider" aria-label="Compare TD5-010" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+            <img src="./r6_crops/TD5-010_rel.png" alt="TD5-010 1m LiDAR" loading="lazy" />
+            <img class="wipe-top" src="./r6_crops/TD5-010_ctx.png" alt="TD5-010 historical topo" loading="lazy" />
+            <div class="wipe-divider"></div>
+            <div class="wipe-knob" aria-hidden="true"><svg class="icon" style="width:11px;height:11px" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5m6-10 5 5-5 5"/></svg></div>
+            <span class="wipe-tag left">Imperial</span>
+            <span class="wipe-tag right">1 m LiDAR</span>
+          </div>
+          <div>
+            <div class="plate-loc"><span>Oku-Izumo, Shimane</span><span>TD5-010</span></div>
+            <h3>奥出雲・鉄穴流し採掘残丘と水路跡</h3>
+          </div>
+          <div class="plate-foot">
+            <button type="button" class="link-btn" onclick="focusSiteByCode('TD5-010')">Map</button>
+            <a href="./shrine_atlas.html#15/35.16/132.89/TD5-010">Atlas →</a>
+          </div>
+        </article>
+
+        <article class="plate-entry">
+          <div class="wipe-stage plate-wipe" data-wipe tabindex="0" role="slider" aria-label="Compare TD1-012" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+            <img src="./r6_crops/TD1-012_rel.png" alt="TD1-012 1m LiDAR" loading="lazy" />
+            <img class="wipe-top" src="./r6_crops/TD1-012_ctx.png" alt="TD1-012 historical map" loading="lazy" />
+            <div class="wipe-divider"></div>
+            <div class="wipe-knob" aria-hidden="true"><svg class="icon" style="width:11px;height:11px" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5m6-10 5 5-5 5"/></svg></div>
+            <span class="wipe-tag left">Pre-War</span>
+            <span class="wipe-tag right">1 m LiDAR</span>
+          </div>
+          <div>
+            <div class="plate-loc"><span>Nanjō, Okinawa</span><span>TD1-012</span></div>
+            <h3>沖縄本島南部・亜熱帯樹林下グスク石垣曲輪遺構</h3>
+          </div>
+          <div class="plate-foot">
+            <button type="button" class="link-btn" onclick="focusSiteByCode('TD1-012')">Map</button>
+            <a href="./shrine_atlas.html#15/26.15/127.76/TD1-012">Atlas →</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="validation">
+      <div class="metrics-row">
+        <div>
+          <h2 class="section-label">5-Fold Spatial Cross-Validation (100 m GroupKFold)</h2>
+          <table class="data-table" aria-label="Cross-validation metrics">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th class="num-col">ROC-AUC</th>
+                <th class="num-col">PR-AUC</th>
+                <th class="num-col">F1</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Historical map only</td>
+                <td class="num-col">0.9188</td>
+                <td class="num-col">0.6494</td>
+                <td class="num-col">0.7078</td>
+              </tr>
+              <tr>
+                <td>1 m LiDAR Red-Relief only</td>
+                <td class="num-col">0.8262</td>
+                <td class="num-col">0.4451</td>
+                <td class="num-col">0.4730</td>
+              </tr>
+              <tr>
+                <td>Dual-branch neural only</td>
+                <td class="num-col">0.9531</td>
+                <td class="num-col">0.8211</td>
+                <td class="num-col">0.8005</td>
+              </tr>
+              <tr class="strong-row">
+                <td>Modality-aware R8 (N = 921)</td>
+                <td class="num-col">0.9649</td>
+                <td class="num-col">0.8133</td>
+                <td class="num-col">0.8114</td>
+              </tr>
+              <tr class="strong-row">
+                <td>Verified subset (N = 647)</td>
+                <td class="num-col" id="stat-roc-auc">0.9798</td>
+                <td class="num-col">0.8878</td>
+                <td class="num-col">0.8806</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div>
+          <h2 class="section-label">Shizuoka 3D Point-Cloud Bench</h2>
+          <div class="bench-box">
+            <div class="bench-links">
+              <a href="./bench/" onclick="if(location.hostname==='127.0.0.1'||location.hostname==='localhost')this.href='./index.html'">3D WebGPU Viewer (PLMP-0001) →</a>
+              <a href="./bench/data/coverage_map.html">Kikugawa–Makinohara Coverage →</a>
+              <a href="./bench/data/paired_trial/08OC7981/trial_map.html">Synthetic Injection Trial 08OC7981 →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>PALIMPSEST</span>
+      <span>
+        <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">GSI</a> ·
+        <a href="https://registry.opendata.aws/virtual_shizuoka/" target="_blank" rel="noopener">Virtual Shizuoka</a> ·
+        <a href="https://ktgis.net/kjmapw/" target="_blank" rel="noopener">Konjakumap</a> ·
+        <a href="https://habs.rad.naro.go.jp/" target="_blank" rel="noopener">NARO</a> ·
+        <a href="https://heritagemap.nabunken.go.jp/" target="_blank" rel="noopener">Nabunken</a>
+      </span>
+    </footer>
+  </main>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script>
+    const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const CLASS_META = {
+      shrine_torii:      { sym: "⛩", label: "Shrine",     color: "#c83e32" },
+      temple_manji:      { sym: "卍", label: "Temple",     color: "#2e6f95" },
+      burial_mound:      { sym: "∴", label: "Mound",      color: "#217a6b" },
+      castle_ruin:       { sym: "",  label: "Castle",     color: "#c26427" },
+      mine_quarry:       { sym: "",  label: "Mine",       color: "#a37b1c" },
+      school_bun:        { sym: "文", label: "School",     color: "#7a6833" },
+      linear_earthwork:  { sym: "",  label: "Earthwork",  color: "#4a7838" },
+      megalith_iwakura:  { sym: "",  label: "Iwakura",    color: "#7a4988" },
+      haison_industrial: { sym: "",  label: "Haison",     color: "#5f6864" }
+    };
+
+    const CORRIDORS = {
+      all:      { label: "All Japan", center: [35.85, 137.20], zoom: 5.4, bbox: null },
+      okinawa:  { label: "Okinawa", center: [26.32, 127.80], zoom: 10.2, bbox: [25.80, 127.20, 27.20, 128.60] },
+      kyushu:   { label: "Kyūshū", center: [32.75, 130.75], zoom: 7.6, bbox: [30.90, 129.20, 33.98, 131.98] },
+      setouchi: { label: "Setouchi", center: [34.45, 133.25], zoom: 7.8, bbox: [32.70, 130.85, 35.75, 134.95] },
+      kansai:   { label: "Kansai", center: [34.72, 135.72], zoom: 8.5, bbox: [33.35, 134.95, 35.72, 136.52] },
+      shizuoka: { label: "Shizuoka", center: [34.85, 137.95], zoom: 9.6, bbox: [34.55, 137.05, 35.38, 139.12] },
+      chubu:    { label: "Chūbu", center: [36.10, 137.45], zoom: 7.7, bbox: [35.05, 135.85, 37.65, 138.82] },
+      kanto:    { label: "Kantō", center: [35.85, 139.75], zoom: 8.6, bbox: [34.90, 138.82, 37.10, 140.95] },
+      north:    { label: "North", center: [40.35, 141.35], zoom: 6.1, bbox: [37.10, 137.80, 45.70, 146.00] }
+    };
+
+    function initWipeSliders() {
+      document.querySelectorAll("[data-wipe]").forEach(stage => {
+        const topImg = stage.querySelector(".wipe-top");
+        const divider = stage.querySelector(".wipe-divider");
+        const knob = stage.querySelector(".wipe-knob");
+        let activePointerId = null;
+
+        const setPct = (pct) => {
+          const clamped = Math.max(4, Math.min(96, pct));
+          topImg.style.clipPath = `inset(0 ${(100 - clamped).toFixed(2)}% 0 0)`;
+          divider.style.left = `${clamped.toFixed(2)}%`;
+          knob.style.left = `${clamped.toFixed(2)}%`;
+          stage.setAttribute("aria-valuenow", String(Math.round(clamped)));
+        };
+
+        const updateFromEvent = (ev) => {
+          const rect = stage.getBoundingClientRect();
+          if (!rect.width) return;
+          setPct(((ev.clientX - rect.left) / rect.width) * 100);
+        };
+
+        stage.addEventListener("pointerdown", (ev) => {
+          if (activePointerId !== null) return;
+          activePointerId = ev.pointerId;
+          stage.setPointerCapture(ev.pointerId);
+          stage.classList.add("dragging");
+          updateFromEvent(ev);
+        });
+
+        stage.addEventListener("pointermove", (ev) => {
+          if (ev.pointerId !== activePointerId) return;
+          updateFromEvent(ev);
+        });
+
+        const release = (ev) => {
+          if (ev.pointerId !== activePointerId) return;
+          activePointerId = null;
+          stage.classList.remove("dragging");
+        };
+        stage.addEventListener("pointerup", release);
+        stage.addEventListener("pointercancel", release);
+
+        stage.addEventListener("keydown", (ev) => {
+          const cur = Number(stage.getAttribute("aria-valuenow") || 50);
+          if (ev.key === "ArrowLeft") { ev.preventDefault(); setPct(cur - 6); }
+          else if (ev.key === "ArrowRight") { ev.preventDefault(); setPct(cur + 6); }
+        });
+      });
+    }
+    initWipeSliders();
+
+    function syncCorridorTabClip(key) {
+      const base = document.getElementById("corridor-tabs-base");
+      const clip = document.getElementById("corridor-tabs-clip");
+      const btn = base.querySelector(`[data-corridor="${key}"]`);
+      if (!btn || !clip) return;
+      base.querySelectorAll(".c-tab").forEach(b => {
+        b.setAttribute("aria-selected", String(b === btn));
+      });
+      const totalW = base.scrollWidth || base.offsetWidth;
+      if (!totalW) return;
+      const leftPct = (btn.offsetLeft / totalW) * 100;
+      const rightPct = ((totalW - (btn.offsetLeft + btn.offsetWidth)) / totalW) * 100;
+      clip.style.clipPath = `inset(0 ${rightPct.toFixed(2)}% 0 ${leftPct.toFixed(2)}% round 5px)`;
+    }
+
+    const map = L.map("japan-map", {
+      center: [35.45, 136.4],
+      zoom: 5.5,
+      zoomSnap: 0.25,
+      preferCanvas: true
+    });
+
+    const EMPTY_TILE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+    const baseLayers = {
+      pale: L.layerGroup([
+        L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", {
+          maxZoom: 18,
+          errorTileUrl: EMPTY_TILE,
+          attribution: "GSI Japan"
+        }),
+        L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/hillshademap/{z}/{x}/{y}.png", {
+          maxZoom: 16,
+          opacity: 0.24,
+          errorTileUrl: EMPTY_TILE
+        })
+      ]),
+      relief: L.layerGroup([
+        L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png", {
+          maxZoom: 15,
+          errorTileUrl: EMPTY_TILE,
+          attribution: "GSI Relief"
+        }),
+        L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/hillshademap/{z}/{x}/{y}.png", {
+          maxZoom: 16,
+          opacity: 0.44,
+          errorTileUrl: EMPTY_TILE
+        })
+      ]),
+      aerial: L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", {
+        maxZoom: 18,
+        errorTileUrl: EMPTY_TILE,
+        attribution: "GSI Ortho"
+      })
+    };
+    baseLayers.pale.addTo(map);
+
+    document.querySelectorAll(".bm-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".bm-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        Object.values(baseLayers).forEach(l => map.removeLayer(l));
+        baseLayers[btn.dataset.bm].addTo(map);
+      });
+    });
+
+    const gratEl = document.getElementById("cursor-graticule");
+    map.on("mousemove zoomend", (ev) => {
+      const ll = ev.latlng || map.getCenter();
+      gratEl.textContent = `${ll.lat.toFixed(4)}° N, ${ll.lng.toFixed(4)}° E · z${map.getZoom().toFixed(1)}`;
+    });
+
+    const markersLayer = L.layerGroup().addTo(map);
+    let allSites = [];
+    let cropCodeSet = new Set();
+    let activeCorridor = "all";
+    let activeCls = "all";
+    let searchQuery = "";
+    let selectedSiteId = "W2-029";
+    let swapTimer = null;
+
+    function lonLatToTile(lat, lon, z) {
+      const n = Math.pow(2, z);
+      const x = Math.floor(((lon + 180) / 360) * n);
+      const latRad = (lat * Math.PI) / 180;
+      const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n);
+      return { z, x, y };
+    }
+
+    function assignCorridor(lat, lon) {
+      for (const [k, c] of Object.entries(CORRIDORS)) {
+        if (!c.bbox) continue;
+        if (lat >= c.bbox[0] && lat <= c.bbox[2] && lon >= c.bbox[1] && lon <= c.bbox[3]) return k;
+      }
+      return "other";
+    }
+
+    function applySiteDossier(site) {
+      const meta = CLASS_META[site.cls] || CLASS_META.burial_mound;
+      document.getElementById("d-code").textContent = site.id;
+      document.getElementById("d-badge").textContent = meta.sym ? `${meta.sym} ${meta.label}` : meta.label;
+      document.getElementById("d-title").textContent = site.title;
+      document.getElementById("d-note").textContent = `≈${site.lat.toFixed(2)}°N, ${site.lon.toFixed(2)}°E (±1 km)`;
+
+      const hasR6Crop = site.code && cropCodeSet.has(site.code);
+      if (hasR6Crop) {
+        document.getElementById("d-img-hist").src = `./r6_crops/${site.code}_ctx.png`;
+        document.getElementById("d-img-rel").src = `./r6_crops/${site.code}_rel.png`;
+        document.getElementById("d-img-ort").src = `./r6_crops/${site.code}_ort.png`;
+        document.getElementById("d-cap-hist").textContent = "Map";
+      } else {
+        const t16 = lonLatToTile(site.lat, site.lon, 16);
+        document.getElementById("d-img-hist").src = `https://cyberjapandata.gsi.go.jp/xyz/std/${t16.z}/${t16.x}/${t16.y}.png`;
+        document.getElementById("d-img-rel").src = `https://cyberjapandata.gsi.go.jp/xyz/hillshademap/${t16.z}/${t16.x}/${t16.y}.png`;
+        document.getElementById("d-img-ort").src = `https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/${t16.z}/${t16.x}/${t16.y}.jpg`;
+        document.getElementById("d-cap-hist").textContent = "Topo";
+      }
+
+      document.getElementById("d-open-atlas").href = `./shrine_atlas.html#15/${site.lat.toFixed(2)}/${site.lon.toFixed(2)}/${encodeURIComponent(site.id)}`;
+      document.getElementById("d-open-qchizu").href = `https://maps.qchizu.jp/#15/${site.lat.toFixed(2)}/${site.lon.toFixed(2)}/&base=pale&ls=pale%7Cdem1a_cs&disp=11`;
+      document.getElementById("d-open-nabunken").href = `https://heritagemap.nabunken.go.jp/?lat=${site.lat.toFixed(2)}&lng=${site.lon.toFixed(2)}&zoom=14`;
+    }
+
+    function selectSite(site, fly = false, animateSwap = false) {
+      if (!site) return;
+      selectedSiteId = site.id;
+      const card = document.getElementById("dossier-card");
+
+      if (animateSwap && !REDUCED_MOTION) {
+        card.classList.add("is-swapping");
+        clearTimeout(swapTimer);
+        swapTimer = setTimeout(() => {
+          applySiteDossier(site);
+          card.classList.remove("is-swapping");
+        }, 85);
+      } else {
+        applySiteDossier(site);
+      }
+
+      if (fly) {
+        const z = Math.max(map.getZoom(), 14.5);
+        if (REDUCED_MOTION) map.setView([site.lat, site.lon], z);
+        else map.flyTo([site.lat, site.lon], z, { duration: 0.55 });
+      }
+      document.querySelectorAll(".r-row").forEach(el => {
+        el.classList.toggle("active", el.dataset.id === site.id);
+      });
+    }
+
+    window.focusSiteByCode = function(code) {
+      const hit = allSites.find(s => s.code === code || s.id === code);
+      if (hit) {
+        document.getElementById("japan-observatory").scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth" });
+        selectSite(hit, true, true);
+      }
+    };
+
+    function renderObservatory() {
+      markersLayer.clearLayers();
+      const q = searchQuery.trim().toLowerCase();
+      const filtered = allSites.filter(s => {
+        if (activeCorridor !== "all" && s.corridor !== activeCorridor) return false;
+        if (activeCls !== "all" && s.cls !== activeCls) return false;
+        if (q && !(`${s.id} ${s.title} ${s.region}`.toLowerCase().includes(q))) return false;
+        return true;
+      });
+
+      document.getElementById("visible-counter").textContent = `${filtered.length} / ${allSites.length}`;
+
+      filtered.forEach(s => {
+        const meta = CLASS_META[s.cls] || CLASS_META.burial_mound;
+        const isWave2 = String(s.code || "").startsWith("W2-");
+        const m = L.circleMarker([s.lat, s.lon], {
+          radius: isWave2 ? 6.5 : 5.2,
+          color: "#fbfaf6",
+          weight: 1.4,
+          fillColor: meta.color,
+          fillOpacity: 0.9
+        });
+        m.bindTooltip(`${s.id} · ${s.title}`, { direction: "top" });
+        m.on("click", () => selectSite(s, true, true));
+        m.addTo(markersLayer);
+      });
+
+      const listEl = document.getElementById("roster-list");
+      listEl.innerHTML = filtered.slice(0, 180).map(s => {
+        const meta = CLASS_META[s.cls] || CLASS_META.burial_mound;
+        const act = s.id === selectedSiteId ? "active" : "";
+        return `
+          <button type="button" class="r-row ${act}" data-id="${s.id}">
+            <span class="r-row-code">${meta.sym ? meta.sym + " " : ""}${s.id}</span>
+            <span class="r-row-title">${s.title}</span>
+          </button>`;
+      }).join("");
+
+      listEl.querySelectorAll(".r-row").forEach(el => {
+        el.addEventListener("click", () => {
+          const hit = filtered.find(x => x.id === el.dataset.id);
+          if (hit) selectSite(hit, true, true);
+        });
+      });
+    }
+
+    function selectCorridor(key) {
+      activeCorridor = key;
+      syncCorridorTabClip(key);
+      const c = CORRIDORS[key] || CORRIDORS.all;
+      if (REDUCED_MOTION) map.setView(c.center, c.zoom);
+      else map.flyTo(c.center, c.zoom, { duration: 0.6 });
+      renderObservatory();
+    }
+
+    document.querySelectorAll("#corridor-tabs-base .c-tab").forEach(btn => {
+      btn.addEventListener("click", () => selectCorridor(btn.dataset.corridor));
+    });
+    window.addEventListener("resize", () => syncCorridorTabClip(activeCorridor));
+
+    document.getElementById("class-select").addEventListener("change", (e) => {
+      activeCls = e.target.value;
+      renderObservatory();
+    });
+
+    const searchInput = document.getElementById("site-search");
+    searchInput.addEventListener("input", (e) => {
+      searchQuery = e.target.value || "";
+      renderObservatory();
+    });
+
+    window.addEventListener("keydown", (ev) => {
+      if (ev.key === "/" && document.activeElement !== searchInput && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
+        ev.preventDefault();
+        searchInput.focus();
+      }
+    });
+
+    async function boot() {
+      requestAnimationFrame(() => syncCorridorTabClip("all"));
+
+      const [catRes, gtRes, r6Res, shizRes] = await Promise.allSettled([
+        fetch("./data/historical_kyuhanzu_catalog.json"),
+        fetch("./data/confirmed_human_dataset.json"),
+        fetch("./data/symbol_r6_candidates.json"),
+        fetch("./data/shizuoka_castle_mound_leads.json")
+      ]);
+
+      if (r6Res.status === "fulfilled" && r6Res.value.ok) {
+        const r6 = await r6Res.value.json();
+        (r6.candidates || []).forEach(c => { if (c.code) cropCodeSet.add(c.code); });
+      }
+
+      const merged = [];
+      const addSite = (rec) => {
+        const dup = merged.find(x =>
+          (rec.code && x.code === rec.code) ||
+          Math.hypot((x.lat - rec.lat) * 111000, (x.lon - rec.lon) * 91000) < 48
+        );
+        if (!dup) merged.push(rec);
+      };
+
+      if (catRes.status === "fulfilled" && catRes.value.ok) {
+        const cat = await catRes.value.json();
+        if (cat.multimodal_r8_model_summary?.strict_human_core6_macro_roc_auc) {
+          document.getElementById("stat-roc-auc").textContent =
+            Number(cat.multimodal_r8_model_summary.strict_human_core6_macro_roc_auc).toFixed(4);
+        }
+        (cat.vanished_candidates || []).forEach((v, i) => {
+          const code = v.discovery_id || v.human_code || `VAN-${i + 1}`;
+          const cls = CLASS_META[v.kind] ? v.kind : "shrine_torii";
+          const meta = CLASS_META[cls];
+          addSite({
+            id: code,
+            code,
+            cls,
+            lat: Number(v.lat),
+            lon: Number(v.lon),
+            corridor: assignCorridor(Number(v.lat), Number(v.lon)),
+            region: v.region_folder || "shizuoka",
+            title: v.wikidata_name || `${meta.label} (${v.region_folder || "Tōtōmi"})`,
+            score: Number(v.consensus_score || 0.85),
+            verified: Boolean(v.human_verified)
+          });
+        });
+      }
+
+      if (gtRes.status === "fulfilled" && gtRes.value.ok) {
+        const gt = await gtRes.value.json();
+        (gt.confirmed_sites || []).forEach(p => {
+          const cls = CLASS_META[p.confirmed_class] ? p.confirmed_class : "shrine_torii";
+          addSite({
+            id: p.code || p.id,
+            code: p.code || null,
+            cls,
+            lat: Number(p.lat),
+            lon: Number(p.lon),
+            corridor: assignCorridor(Number(p.lat), Number(p.lon)),
+            region: p.region_folder || "",
+            title: p.site_name || `${p.confirmed_label} [${p.code || p.id}]`,
+            score: 1.0,
+            verified: true
+          });
+        });
+      }
+
+      if (shizRes.status === "fulfilled" && shizRes.value.ok) {
+        const sj = await shizRes.value.json();
+        (sj.items || []).forEach(it => {
+          const cls = it.group === "castle_ruin" ? "castle_ruin" : "burial_mound";
+          addSite({
+            id: it.code || it.id,
+            code: it.code || null,
+            cls,
+            lat: Number(it.lat),
+            lon: Number(it.lon),
+            corridor: assignCorridor(Number(it.lat), Number(it.lon)),
+            region: "shizuoka",
+            title: it.title,
+            score: 0.88,
+            verified: false
+          });
+        });
+      }
+
+      merged.sort((a, b) => {
+        const tier = (c) => {
+          const s = String(c || "");
+          if (s.startsWith("W8-") || s.startsWith("W7-") || s.startsWith("W6-") || s.startsWith("W5-") || s.startsWith("W4-") || s.startsWith("W3-")) return 0;
+          if (s.startsWith("W2-")) return 1;
+          if (s.startsWith("TD") || s.startsWith("MM6-")) return 2;
+          return 3;
+        };
+        const dt = tier(a.code) - tier(b.code);
+        if (dt !== 0) return dt;
+        return (b.score || 0) - (a.score || 0);
+      });
+
+      allSites = merged;
+      document.getElementById("stat-total-sites").textContent = `${allSites.length}`;
+      renderObservatory();
+
+      const w29 = allSites.find(s => s.code === "W2-029") || allSites[0];
+      if (w29) selectSite(w29, false, false);
+    }
+
+    boot();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1448 @@
+<!doctype html>
+<html lang="ja">
+  <head><base href="../"><script src="ja/i18n-ja.js"></script><!--coords-approx-->
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Synchronized 30-layer historical map, 1 m bare-earth LiDAR Red-Relief, and multi-epoch aerial atlas across Japan." />
+    <title>PALIMPSEST — 30レイヤー 旧版地図・LiDAR・消えた神社／寺院／廃村アトラス</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Shippori+Mincho:wght@500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #111312;
+        --panel: #151816;
+        --panel-2: #1b1f1c;
+        --border: rgba(237, 234, 226, 0.10);
+        --border-strong: rgba(237, 234, 226, 0.20);
+        --text: #edeae2;
+        --muted: #969d97;
+        --emerald: #52ad8c;
+        --amber: #d49b4b;
+        --crimson: #cf5648;
+        --violet: #a58fd6;
+        --cyan: #6ba8c9;
+        --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+        --font-sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+        --font-jp: "Shippori Mincho", "Hiragino Mincho ProN", serif;
+        --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      }
+      *, *::before, *::after { box-sizing: border-box; }
+      ::selection { background: rgba(207, 86, 72, 0.28); color: var(--text); }
+      ::-webkit-scrollbar { width: 5px; height: 5px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: rgba(237, 234, 226, 0.16); border-radius: 99px; }
+      ::-webkit-scrollbar-thumb:hover { background: rgba(237, 234, 226, 0.28); }
+
+      html, body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font: 400 12.5px/1.45 var(--font-sans);
+        font-variant-numeric: tabular-nums;
+        -webkit-font-smoothing: antialiased;
+      }
+      :focus-visible {
+        outline: 1.5px solid var(--emerald);
+        outline-offset: 2px;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 356px 1fr;
+        height: 100vh;
+      }
+      aside {
+        background: var(--panel);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .hdr {
+        padding: 12px 14px 10px;
+        border-bottom: 1px solid var(--border);
+      }
+      .hdr-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        font-size: 12px;
+        color: var(--text);
+      }
+      .brand span {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--crimson);
+        display: inline-block;
+      }
+      .back-link {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 11.5px;
+        font-weight: 500;
+        padding: 3px 8px;
+        border-radius: 5px;
+        border: 1px solid var(--border);
+        background: var(--panel-2);
+        transition: transform 140ms var(--ease-out), color 140ms ease, border-color 140ms ease;
+      }
+      .back-link:active { transform: scale(0.97); }
+      @media (hover: hover) and (pointer: fine) {
+        .back-link:hover { color: var(--text); border-color: var(--border-strong); }
+      }
+      .sub { color: var(--muted); font-size: 11px; margin-top: 5px; line-height: 1.4; }
+      .controls {
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--border);
+        display: grid;
+        gap: 8px;
+      }
+      .ctrl-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+      select {
+        width: 100%;
+        background: var(--panel-2);
+        color: var(--text);
+        border: 1px solid var(--border-strong);
+        border-radius: 5px;
+        padding: 4px 8px;
+        font: 400 11.5px/1.3 var(--font-sans);
+        transition: border-color 140ms ease;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--emerald);
+        margin: 4px 0 0;
+        height: 4px;
+        cursor: pointer;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .chip {
+        appearance: none;
+        background: transparent;
+        color: var(--muted);
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        padding: 3px 8px;
+        font: 500 11px/1.25 var(--font-sans);
+        cursor: pointer;
+        transition: transform 140ms var(--ease-out), background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+      }
+      .chip:active { transform: scale(0.97); }
+      @media (hover: hover) and (pointer: fine) {
+        .chip:hover {
+          color: var(--text);
+          border-color: var(--border-strong);
+          background: rgba(237, 234, 226, 0.04);
+        }
+      }
+      .chip.active {
+        border-color: rgba(237, 234, 226, 0.34);
+        color: var(--bg);
+        background: var(--text);
+      }
+      .site-list {
+        flex: 1;
+        overflow-y: auto;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .card {
+        background: transparent;
+        border-bottom: 1px solid var(--border);
+        padding: 9px 14px;
+        cursor: pointer;
+        transition: background-color 140ms ease;
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .card:hover { background: rgba(237, 234, 226, 0.04); }
+      }
+      .card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+        font: 500 12.5px/1.35 var(--font-jp);
+        color: var(--text);
+      }
+      .tag {
+        font: 400 10px/1.2 var(--font-mono);
+        padding: 1px 6px;
+        border-radius: 4px;
+        white-space: nowrap;
+        border: 1px solid var(--border-strong);
+        color: var(--muted);
+        background: rgba(237, 234, 226, 0.04);
+      }
+      .tag-vanished { color: #eb9a90; border-color: rgba(207, 86, 72, 0.35); background: rgba(207, 86, 72, 0.10); }
+      .tag-confirmed { color: #8fd4b8; border-color: rgba(82, 173, 140, 0.38); background: rgba(82, 173, 140, 0.11); }
+      .confirm-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 3px;
+        margin-top: 6px;
+      }
+      .cbtn {
+        font-size: 10.5px;
+        padding: 2px 6px;
+        border-radius: 4px;
+        border: 1px solid var(--border-strong);
+        background: var(--panel-2);
+        color: var(--muted);
+        cursor: pointer;
+        font-weight: 500;
+        transition: transform 140ms var(--ease-out), border-color 140ms ease, color 140ms ease;
+      }
+      .cbtn:active { transform: scale(0.97); }
+      @media (hover: hover) and (pointer: fine) {
+        .cbtn:hover { border-color: var(--emerald); color: var(--text); }
+      }
+      .cbtn.active { background: rgba(82,173,140,0.2); border-color: var(--emerald); color: var(--text); }
+      .cbtn.rej.active { background: rgba(207,86,72,0.22); border-color: var(--crimson); color: var(--text); }
+      .gt-strip {
+        margin-top: 7px;
+        padding: 5px 8px;
+        border-radius: 5px;
+        background: rgba(82, 173, 140, 0.07);
+        border: 1px solid rgba(82, 173, 140, 0.22);
+        font: 400 10.5px/1.3 var(--font-mono);
+        color: #9dd8c0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px;
+      }
+      .tag-temple { color: #9bc5de; border-color: rgba(107,168,201,0.32); }
+      .tag-school { color: #dfc48d; border-color: rgba(212,155,75,0.32); }
+      .tag-shrine { color: #e6b48c; border-color: rgba(212,130,85,0.32); }
+      .tag-haison { color: #d6c89a; border-color: rgba(196,178,118,0.32); }
+      .tag-castle { color: #e2b494; border-color: rgba(214,134,84,0.35); }
+      .tag-mound { color: #94d2c5; border-color: rgba(76,175,158,0.35); }
+      .tag-lidar { color: #96d4b9; border-color: rgba(82,173,140,0.35); }
+      .cond-ruin { color: var(--emerald); font-weight: 500; }
+      .cond-bldg { color: var(--amber); }
+      .card-meta { color: var(--muted); font-size: 11px; margin-top: 3px; line-height: 1.4; }
+
+      /* Right workspace: top toolbar + 1/2/4-pane map matrix + bottom archive deep-link bar */
+      .workspace {
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        height: 100vh;
+        overflow: hidden;
+      }
+      .topbar {
+        background: var(--panel);
+        border-bottom: 1px solid var(--border);
+        padding: 7px 12px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .mode-group, .preset-group {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      .pane-grid {
+        display: grid;
+        width: 100%;
+        height: 100%;
+        gap: 1px;
+        background: var(--border-strong);
+      }
+      .pane-grid.mode-1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+      .pane-grid.mode-2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+      .pane-grid.mode-4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+      .pane {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        background: #0d0f0e;
+        overflow: hidden;
+      }
+      .pane.hidden { display: none; }
+      .pane-map { width: 100%; height: 100%; }
+      .pane-hud {
+        position: absolute;
+        top: 8px;
+        left: 44px;
+        right: 8px;
+        z-index: 650;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        pointer-events: none;
+      }
+      .pane-hud select {
+        pointer-events: auto;
+        width: auto;
+        max-width: min(320px, calc(100% - 34px));
+        background: rgba(21, 24, 22, 0.90);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border: 1px solid var(--border-strong);
+        font-size: 11px;
+        padding: 3px 10px 3px 7px;
+      }
+      .pane-badge {
+        background: rgba(21, 24, 22, 0.90);
+        border: 1px solid var(--border-strong);
+        color: var(--muted);
+        font: 500 10px/1.2 var(--font-mono);
+        padding: 3px 6px;
+        border-radius: 4px;
+      }
+      /* Precision hairline crosshair */
+      .crosshair {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 16px;
+        height: 16px;
+        margin-left: -8px;
+        margin-top: -8px;
+        z-index: 620;
+        pointer-events: none;
+      }
+      .crosshair::before, .crosshair::after {
+        content: "";
+        position: absolute;
+        background: rgba(207, 86, 72, 0.72);
+      }
+      .crosshair::before { left: 7.5px; top: 0; width: 1px; height: 16px; }
+      .crosshair::after { top: 7.5px; left: 0; width: 16px; height: 1px; }
+
+      .archive-bar {
+        background: var(--panel);
+        border-top: 1px solid var(--border);
+        padding: 6px 12px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 11px;
+      }
+      .archive-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .archive-links a {
+        color: var(--muted);
+        text-decoration: none;
+        padding: 2px 7px;
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        transition: transform 140ms var(--ease-out), border-color 140ms ease, color 140ms ease;
+      }
+      .archive-links a:active { transform: scale(0.97); }
+      @media (hover: hover) and (pointer: fine) {
+        .archive-links a:hover { border-color: var(--border-strong); color: var(--text); }
+      }
+
+      .leaflet-control-zoom {
+        border: 1px solid var(--border-strong) !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28) !important;
+        border-radius: 5px !important;
+        overflow: hidden;
+      }
+      .leaflet-control-zoom a {
+        background: rgba(21, 24, 22, 0.90) !important;
+        color: var(--text) !important;
+        width: 26px !important;
+        height: 26px !important;
+        line-height: 26px !important;
+        font-size: 14px !important;
+      }
+      .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+        background: var(--panel);
+        color: var(--text);
+        border: 1px solid var(--border-strong);
+      }
+      .leaflet-popup-content a { color: var(--cyan); }
+      @media (max-width: 900px) {
+        .layout { grid-template-columns: 1fr; grid-template-rows: 42vh 58vh; }
+        .workspace { height: 58vh; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .chip, .back-link, .cbtn, .archive-links a {
+          transition: background-color 140ms ease, color 140ms ease !important;
+        }
+        .chip:active, .back-link:active, .cbtn:active, .archive-links a:active {
+          transform: none !important;
+        }
+      }
+    </style>
+  <!--i18n-alt--><link rel="alternate" hreflang="en" href="./shrine_atlas.html"><link rel="alternate" hreflang="ja" href="./ja/shrine_atlas.html"><!--/i18n-alt--></head>
+  <body>
+    <div class="layout">
+      <aside>
+        <div class="hdr">
+          <div class="hdr-top">
+            <div class="brand"><span aria-hidden="true"></span> PALIMPSEST ATLAS</div>
+            <div style="display:flex;gap:6px;">
+              <a class="back-link" href="./" onclick="if(location.hostname==='127.0.0.1'||location.hostname==='localhost')this.href='./japan_map.html'">← Map</a><!--i18n-switch--><a class="back-link" href="./shrine_atlas.html" hreflang="en" lang="en" data-i18n-keep onclick="this.href=this.href.split('#')[0]+location.hash">English</a><!--/i18n-switch-->
+              <a class="back-link" id="nav-voter-link" style="display:none;color:var(--cyan)" href="./symbol_labeler_r6.html">9-Class Deck →</a>
+            </div>
+          </div>
+          <div class="gt-strip" id="atlas-gt-strip">
+            <span>Corpus: loading…</span>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div>
+            <div class="ctrl-row">
+              <label for="overlay-select">Overlay</label>
+              <span id="op-val" style="font-family:var(--font-mono);color:var(--text)">45%</span>
+            </div>
+            <select id="overlay-select"></select>
+            <input type="range" id="overlay-opacity" min="0" max="100" value="45" aria-label="Overlay opacity" />
+          </div>
+
+          <div class="ctrl-row">
+            <label for="ruin-filter">Filter</label>
+            <select id="ruin-filter" style="width:auto;font-size:11px;padding:2px 6px">
+              <option value="all">All Sites</option>
+              <option value="pure_ruin">Sub-Canopy (&gt;25 m)</option>
+            </select>
+          </div>
+
+          <div class="chips" id="region-chips">
+            <button class="chip active" data-filter="all">All</button>
+            <button class="chip" data-filter="confirmed">Verified</button>
+            <button class="chip" data-filter="shizuoka_100km2">Shizuoka</button>
+            <button class="chip" data-filter="vanished_torii">⛩ Shrines</button>
+            <button class="chip" data-filter="vanished_manji">卍 Temples</button>
+            <button class="chip" data-filter="vanished_bun">文 Schools</button>
+            <button class="chip" data-filter="haison">Mines / Haison</button>
+            <button class="chip" data-filter="castle_ruin">Castles</button>
+            <button class="chip" data-filter="burial_mound">∴ Mounds</button>
+            <button class="chip" data-filter="linear_earthwork">Earthworks</button>
+            <button class="chip" data-filter="megalith_iwakura">Iwakura</button>
+            <button class="chip" data-filter="lidar">0.5 m LiDAR</button>
+            <button class="chip" data-filter="shrine">廃神社</button>
+          </div>
+        </div>
+
+        <div class="site-list" id="site-list"></div>
+      </aside>
+
+      <main class="workspace">
+        <div class="topbar">
+          <div class="mode-group" id="mode-btns">
+            <span style="color:var(--muted);font-size:11px;margin-right:2px">Layout</span>
+            <button class="chip" data-mode="1">Single</button>
+            <button class="chip" data-mode="2">Dual</button>
+            <button class="chip active" data-mode="4">Quad</button>
+          </div>
+          <div class="preset-group" id="preset-btns">
+            <span style="color:var(--muted);font-size:11px;margin-right:2px">Presets</span>
+            <button class="chip active" data-preset="shrine_hunt">Meiji · 1938 · 1 m LiDAR · Ortho</button>
+            <button class="chip" data-preset="epochs4">4-Epoch Topo</button>
+            <button class="chip" data-preset="aerials4">4-Epoch Aerials</button>
+            <button class="chip" data-preset="terrain4">Terrain &amp; Slope</button>
+            <button class="chip" id="btn-warper-scan" title="Query H-GIS / UC Berkeley MapWarper for georeferenced historical sheets in current view">H-GIS Sheet</button>
+          </div>
+        </div>
+
+        <div class="pane-grid mode-4" id="pane-grid">
+          <div class="pane" id="pane-0">
+            <div class="pane-hud"><span class="pane-badge">A</span><select class="pane-layer-sel" data-pane="0" aria-label="Pane A layer"></select></div>
+            <div class="crosshair"></div>
+            <div class="pane-map" id="map-0"></div>
+          </div>
+          <div class="pane" id="pane-1">
+            <div class="pane-hud"><span class="pane-badge">B</span><select class="pane-layer-sel" data-pane="1" aria-label="Pane B layer"></select></div>
+            <div class="crosshair"></div>
+            <div class="pane-map" id="map-1"></div>
+          </div>
+          <div class="pane" id="pane-2">
+            <div class="pane-hud"><span class="pane-badge">C</span><select class="pane-layer-sel" data-pane="2" aria-label="Pane C layer"></select></div>
+            <div class="crosshair"></div>
+            <div class="pane-map" id="map-2"></div>
+          </div>
+          <div class="pane" id="pane-3">
+            <div class="pane-hud"><span class="pane-badge">D</span><select class="pane-layer-sel" data-pane="3" aria-label="Pane D layer"></select></div>
+            <div class="crosshair"></div>
+            <div class="pane-map" id="map-3"></div>
+          </div>
+        </div>
+
+        <div class="archive-bar">
+          <div style="font-family:ui-monospace,monospace;color:var(--muted)" id="center-readout">
+            Center: 34.77200, 137.95500 (z=15)
+          </div>
+          <div class="archive-links" id="center-links"></div>
+        </div>
+      </main>
+    </div>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+    <script>
+      // Nationwide 36 Confirmed / Reported Abandoned Shrines (`廃神社`), Mine Shrines (`鉱山神社`) & Abandoned Villages (`廃村`)
+      const NATIONWIDE_CORPUS = [
+        { id: "C01", group: "shrine", title: "京都・稲荷山麓の廃社 (Confirmed #1)", lat: 34.9688, lon: 135.7788, note: "Confirmed abandoned shrine; steep 18.3° hillside with cut 6.6° pad & stone stairs." },
+        { id: "C02", group: "shrine", title: "千葉・長生一宮の廃神社 (Confirmed #2)", lat: 35.48, lon: 140.39, note: "Confirmed abandoned coastal-plain grove shrine." },
+        { id: "C03", group: "shrine", title: "広島・廿日市の廃神社 (Confirmed #3)", lat: 34.34, lon: 132.03, note: "Confirmed forested mountain shrine (34°20'20.3\"N 132°01'34.3\"E)." },
+        { id: "C04", group: "shrine", title: "茨城・ひたちなかの廃神社 (Confirmed #4)", lat: 36.47, lon: 140.59, note: "Confirmed overgrown shrine precinct." },
+        { id: "C05", group: "shrine", title: "千葉・香取の廃神社 (Confirmed #5)", lat: 35.89, lon: 140.43, note: "Confirmed forested bluff shrine in Katori." },
+        { id: "V01", group: "shrine", title: "京都・醍醐山中の社跡", lat: 34.95, lon: 135.79, note: "Forested Fushimi/Daigo hillside shrine candidate." },
+        { id: "V02", group: "shrine", title: "茨城・稲敷の廃社候補", lat: 35.9, lon: 140.4, note: "17.9° bluff cut down to 7.3° terrace; no modern GSI ⛩ symbol." },
+        { id: "V03", group: "shrine", title: "天宮瀑神社 (Tengunotaki Shrine)", lat: 34.03, lon: 131.27, note: "Near Onoda, Yamaguchi; forest path with weathered torii." },
+        { id: "V04", group: "haison", title: "山神社 (Near Hanawa / Kosaka Mine)", lat: 40.34, lon: 140.75, note: "Abandoned rural/mining mountain shrine in Kazuno, Akita." },
+        { id: "V05", group: "shrine", title: "志和間稲荷神社 (Shiwamae Inari)", lat: 40.14, lon: 140.81, note: "Kazuno/Hanawa wooden shrine structure in overgrown forest." },
+        { id: "V06", group: "shrine", title: "熊本・高森の廃神社", lat: 32.85, lon: 131.16, note: "Aso/Takamori forested shrine site." },
+        { id: "S07", group: "shrine", title: "勝立山の廃神社 (Ōmuta)", lat: 33.02, lon: 130.48, note: "Forested mountain-named abandoned shrine near Ōmuta coal region." },
+        { id: "S08", group: "haison", title: "山神社・旧清越鉱山跡 (Izu, Shizuoka)", lat: 34.9, lon: 138.82, note: "Wooden mine-tutelary Yama Jinja on forested hillside at closed Seikoshi gold/silver mine." },
+        { id: "S09", group: "shrine", title: "月ヶ瀬の山神社 (Izu, Shizuoka)", lat: 34.91, lon: 138.92, note: "Bamboo forest, stone steps buried under sasa/leaves, lantern remnants." },
+        { id: "S10", group: "shrine", title: "大山祇神社 / 御嶽教大山祇教社 (Kamogawa)", lat: 35.15, lon: 140.16, note: "Along Rindō Amatsu-sen forest road; dilapidated halls & mossy komainu." },
+        { id: "S11", group: "shrine", title: "荒神社 (Ibara, Okayama)", lat: 34.61, lon: 133.45, note: "Hillside forest path near Ibara Konpira-in; nested shrine & collapsed hall." },
+        { id: "S12", group: "shrine", title: "草津八幡宮 旧境内 (Hiroshima)", lat: 34.38, lon: 132.4, note: "Long stone staircase & weathered torii on forested slope." },
+        { id: "S13", group: "shrine", title: "賀茂神社 (Ukyō-ku Umegahata, Kyoto)", lat: 35.06, lon: 135.68, note: "Dense cedar forest (Hata-no-mori), mossy komainu." },
+        { id: "S14", group: "haison", title: "武尊神社 旧鎮座地 (Kusaki Dam, Gunma)", lat: 36.53, lon: 139.38, note: "Community relocated for Kusaki Dam; original mountain shrine left behind." },
+        { id: "S15", group: "shrine", title: "山神社跡 (Tōno, Iwate)", lat: 39.34, lon: 141.68, note: "Rural mountain shrine ruins near Tōno." },
+        { id: "S16", group: "shrine", title: "比良樹下神社遺跡 (Ōtsu, Shiga)", lat: 35.22, lon: 135.94, note: "Forested Hira mountain foot shrine ruins." },
+        { id: "S17", group: "shrine", title: "稲荷神社跡 (Tateyama, Chiba)", lat: 34.98, lon: 139.86, note: "Overgrown dense-vegetation Inari shrine ruins." },
+        { id: "S18", group: "shrine", title: "笹原神社跡 (Kōriyama, Fukushima)", lat: 37.36, lon: 140.38, note: "Abandoned shrine precinct near Kōriyama." },
+        { id: "S19", group: "shrine", title: "大鎌八幡神社跡 (Tanabe, Wakayama)", lat: 33.55, lon: 135.62, note: "Abandoned mountain shrine in Kii Mountains." },
+        { id: "S20", group: "shrine", title: "大穴金刀比羅神社跡 (Minakami/Numata)", lat: 36.79, lon: 138.98, note: "Mountainous Kotohira shrine ruins in Gunma." },
+        { id: "S21", group: "shrine", title: "赤坂神社跡 (Hachinohe, Aomori)", lat: 40.42, lon: 141.47, note: "Forested setting with torii & wooden hall." },
+        { id: "S22", group: "shrine", title: "稲荷神社遺跡 (Hanamaki, Iwate)", lat: 39.5, lon: 141.32, note: "Explicitly cataloged Inari shrine ruins." },
+        { id: "S23", group: "shrine", title: "根本山神社 奥宮本社 (Mt. Nemoto)", lat: 36.6, lon: 139.43, note: "~1,100 m ridge shrine on Tochigi/Gunma border; carved main hall on rough chain trail." },
+        { id: "H01", group: "haison", title: "大平宿・諏訪神社跡 (Odaira-juku, Nagano)", lat: 35.53, lon: 137.71, note: "Abandoned post town (~1,150 m, vacated 1970); ~20 wooden houses + Suwa Shrine in forest." },
+        { id: "H02", group: "haison", title: "山中集落・日吉神社 (Tsuruga, Shiga–Fukui)", lat: 35.54, lon: 136.1, note: "Abandoned mountain village off national road; ruined houses + surviving Hiyoshi Shrine." },
+        { id: "H03", group: "haison", title: "桃原集落・神社寺院跡 (Taga, Shiga)", lat: 35.24, lon: 136.33, note: "Large mountain haison in Shiga; multi-terrace house ruins + shrine & temple." },
+        { id: "H04", group: "haison", title: "白岩集落 (Hannō, Saitama)", lat: 35.9, lon: 139.18, note: "Mountain-forest abandoned hamlet & former mountain-god worship site." },
+        { id: "H05", group: "haison", title: "高山集落 (Chōkai, Yurihonjō, Akita)", lat: 39.15, lon: 140.12, note: "Remote 3-household abandoned mountain hamlet." },
+        { id: "H06", group: "haison", title: "夕張・日吉地区 炭鉱集落跡 (Hokkaidō)", lat: 43.03, lon: 142.0, note: "Former coal-mining town overgrown under heavy-snow forest; former shrine sites." },
+        { id: "H07", group: "haison", title: "日窒鉱山集落・神社 (Chichibu, Saitama)", lat: 36.01, lon: 138.77, note: "High-elevation mining company town & shrine." },
+        { id: "H08", group: "haison", title: "松尾鉱山 緑ヶ丘・鉱山神社 (Iwate)", lat: 39.94, lon: 140.95, note: "Mountaintop sulfur-mining community above the clouds + Matsuo Mine Shrine." }
+      ];
+
+      // All 59 Konjakumap regional datasets sorted by priority (z=16 Meiji 2man -> z=16 Taishō 00 -> z=15 1:50k)
+      const KJ_REGIONS = [
+        { folder: "chukyo", lat: 35.15, lon: 136.875, bbox: [34.803, 35.503, 136.5, 137.25] },
+        { folder: "fukui", lat: 36.0, lon: 136.25, bbox: [35.836, 36.17, 136.1, 136.4] },
+        { folder: "hamamatsu", lat: 34.75, lon: 137.625, bbox: [34.587, 34.92, 137.125, 138.125] },
+        { folder: "himeji", lat: 34.76, lon: 134.811, bbox: [34.587, 34.937, 134.497, 135.125] },
+        { folder: "hiroshima", lat: 34.33, lon: 132.55, bbox: [34.07, 34.587, 132.1, 133.0] },
+        { folder: "kagoshima", lat: 31.65, lon: 130.562, bbox: [31.47, 31.837, 130.373, 130.751] },
+        { folder: "kanazawa", lat: 36.6, lon: 136.936, bbox: [36.336, 36.87, 136.372, 137.5] },
+        { folder: "keihansin", lat: 34.712, lon: 135.5, bbox: [34.337, 35.087, 135.0, 136.0] },
+        { folder: "kochi", lat: 33.53, lon: 133.625, bbox: [33.395, 33.67, 133.372, 133.875] },
+        { folder: "kumamoto", lat: 32.8, lon: 130.75, bbox: [32.67, 32.937, 130.498, 130.901] },
+        { folder: "matsuyama", lat: 33.837, lon: 132.8, bbox: [33.737, 33.937, 132.6, 133.0] },
+        { folder: "nagasaki", lat: 32.84, lon: 129.945, bbox: [32.67, 33.003, 129.751, 130.126] },
+        { folder: "okayama", lat: 34.54, lon: 133.561, bbox: [34.337, 34.753, 132.997, 134.125] },
+        { folder: "omi", lat: 35.21, lon: 136.15, bbox: [34.92, 35.503, 135.8, 136.5] },
+        { folder: "saga", lat: 33.25, lon: 130.376, bbox: [33.087, 33.42, 130.126, 130.626] },
+        { folder: "sasebo", lat: 33.17, lon: 129.745, bbox: [33.07, 33.27, 129.597, 129.876] },
+        { folder: "takamatsu", lat: 34.27, lon: 133.985, bbox: [34.129, 34.42, 133.7, 134.261] },
+        { folder: "tokushima", lat: 34.0535, lon: 134.5, bbox: [33.837, 34.27, 134.25, 134.75] },
+        { folder: "tokyo50", lat: 35.59, lon: 139.75, bbox: [35.253, 35.931, 139.25, 140.25] },
+        { folder: "tottori", lat: 35.503, lon: 134.2, bbox: [35.403, 35.603, 134.1, 134.3] },
+        { folder: "tsu", lat: 34.66, lon: 136.595, bbox: [34.403, 34.92, 136.375, 136.8] },
+        { folder: "wakayama", lat: 34.21, lon: 135.255, bbox: [34.087, 34.341, 134.997, 135.5] },
+        { folder: "yamagata", lat: 38.31, lon: 140.349, bbox: [38.086, 38.536, 140.199, 140.499] },
+        { folder: "yamaguchi", lat: 34.09, lon: 131.365, bbox: [33.92, 34.253, 131.1, 131.625] },
+        { folder: "aizu", lat: 37.54, lon: 139.945, bbox: [37.42, 37.67, 139.75, 140.125] },
+        { folder: "akita", lat: 39.75, lon: 140.123, bbox: [39.586, 39.919, 139.997, 140.249] },
+        { folder: "aomori", lat: 40.84, lon: 140.749, bbox: [40.753, 40.919, 140.624, 140.874] },
+        { folder: "asahikawa", lat: 43.79, lon: 142.374, bbox: [43.669, 43.919, 142.249, 142.499] },
+        { folder: "fukuoka", lat: 33.71, lon: 130.625, bbox: [33.42, 34.003, 130.126, 131.125] },
+        { folder: "hakodate", lat: 41.79, lon: 140.695, bbox: [41.669, 41.919, 140.499, 140.874] },
+        { folder: "hirosaki", lat: 40.67, lon: 140.499, bbox: [40.503, 40.836, 140.374, 140.624] },
+        { folder: "matsue", lat: 35.46, lon: 133.05, bbox: [35.336, 35.586, 132.62, 133.375] },
+        { folder: "matsumoto", lat: 36.21, lon: 137.945, bbox: [36.003, 36.42, 137.75, 138.129] },
+        { folder: "morioka", lat: 39.67, lon: 141.124, bbox: [39.503, 39.836, 140.999, 141.249] },
+        { folder: "niigata", lat: 37.5, lon: 138.75, bbox: [37.003, 38.003, 138.125, 139.375] },
+        { folder: "oita", lat: 33.25, lon: 131.695, bbox: [33.17, 33.337, 131.498, 131.875] },
+        { folder: "okinawas", lat: 26.21, lon: 127.748, bbox: [26.004, 26.421, 127.623, 127.873] },
+        { folder: "sapporo", lat: 43.09, lon: 141.249, bbox: [42.919, 43.252, 140.874, 141.624] },
+        { folder: "sendai", lat: 38.25, lon: 140.999, bbox: [38.086, 38.42, 140.749, 141.249] },
+        { folder: "fukushima", lat: 37.5, lon: 140.375, bbox: [37.17, 37.836, 140.25, 140.5], maxNative: 15 },
+        { folder: "iga", lat: 34.67, lon: 136.125, bbox: [34.503, 34.837, 136.0, 136.25], maxNative: 15 },
+        { folder: "ina", lat: 35.67, lon: 137.875, bbox: [35.337, 36.003, 137.75, 138.0], maxNative: 15 },
+        { folder: "iwatekennan", lat: 39.17, lon: 141.124, bbox: [38.836, 39.503, 140.999, 141.249], maxNative: 15 },
+        { folder: "kanto", lat: 36.0, lon: 139.625, bbox: [34.837, 37.17, 138.25, 141.0], maxNative: 15 },
+        { folder: "kushiro", lat: 43.0, lon: 144.374, bbox: [42.836, 43.174, 144.246, 144.502], maxNative: 15 },
+        { folder: "miyakonojyou", lat: 31.75, lon: 131.126, bbox: [31.67, 31.837, 131.001, 131.251], maxNative: 15 },
+        { folder: "miyazaki", lat: 31.92, lon: 131.385, bbox: [31.837, 32.003, 131.251, 131.5], maxNative: 15 },
+        { folder: "muroran", lat: 42.42, lon: 141.025, bbox: [42.165, 42.669, 140.747, 141.303], maxNative: 15 },
+        { folder: "nagano", lat: 36.59, lon: 138.125, bbox: [36.503, 36.67, 138.0, 138.25], maxNative: 15 },
+        { folder: "nobeoka", lat: 32.5, lon: 131.625, bbox: [32.337, 32.67, 131.5, 131.75], maxNative: 15 },
+        { folder: "obihiro", lat: 42.92, lon: 143.135, bbox: [42.835, 43.008, 142.996, 143.259], maxNative: 15 },
+        { folder: "omuta", lat: 32.92, lon: 130.376, bbox: [32.67, 33.17, 130.251, 130.501], maxNative: 15 },
+        { folder: "shunan", lat: 34.0, lon: 131.75, bbox: [33.837, 34.17, 131.5, 132.0], maxNative: 15 },
+        { folder: "syonai", lat: 38.84, lon: 139.875, bbox: [38.67, 39.003, 139.75, 140.0], maxNative: 15 },
+        { folder: "tohoku_pacific_coast", lat: 38.75, lon: 141.499, bbox: [36.836, 40.669, 140.749, 142.249], maxNative: 15 },
+        { folder: "tomakomai", lat: 42.75, lon: 141.625, bbox: [42.497, 43.002, 141.492, 141.749], maxNative: 15 },
+        { folder: "toyo", lat: 34.0, lon: 133.25, bbox: [33.837, 34.17, 132.75, 133.75], maxNative: 15 },
+        { folder: "yatsushiro", lat: 32.5, lon: 130.626, bbox: [32.337, 32.67, 130.501, 130.751], maxNative: 15 },
+        { folder: "yonezawa", lat: 38.0, lon: 140.125, bbox: [37.836, 38.17, 140.0, 140.25], maxNative: 15 }
+      ];
+
+      function nearestKjReg(lat, lon) {
+        for (const reg of KJ_REGIONS) {
+          const b = reg.bbox;
+          if (b && lat >= b[0] && lat <= b[1] && lon >= b[2] && lon <= b[3]) return reg;
+        }
+        let best = KJ_REGIONS[2], bestD = 999;
+        for (const reg of KJ_REGIONS) {
+          const d = Math.hypot(lat - reg.lat, lon - reg.lon);
+          if (d < 1.15 && d < bestD) { bestD = d; best = reg; }
+        }
+        return best;
+      }
+
+      const KjDynamicLayer = L.GridLayer.extend({
+        initialize: function(url, options) {
+          L.GridLayer.prototype.initialize.call(this, typeof url === "object" ? url : options);
+        },
+        _kjSpecForEpoch: function(coords, epoch) {
+          let z = Math.min(coords.z, this.options.maxNativeZoom || 16);
+          const extraShift = coords.z - z;
+          const txBase = coords.x >> extraShift;
+          const tyBase = coords.y >> extraShift;
+          const n = Math.pow(2, z);
+          const lon = ((txBase + 0.5) / n) * 360 - 180;
+          const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (tyBase + 0.5)) / n))) * 180) / Math.PI;
+          const reg = nearestKjReg(lat, lon);
+          let shift = extraShift;
+          let zReq = z, tx = txBase, ty = tyBase;
+          if (reg.maxNative && zReq > reg.maxNative) {
+            const ds = zReq - reg.maxNative;
+            shift += ds;
+            zReq = reg.maxNative;
+            tx = tx >> ds;
+            ty = ty >> ds;
+          }
+          const tmsY = (1 << zReq) - ty - 1;
+          return {
+            url: `https://ktgis.net/kjmapw/kjtilemap/${reg.folder}/${epoch}/${zReq}/${tx}/${tmsY}.png`,
+            shift
+          };
+        },
+        createTile: function(coords, done) {
+          const wrap = document.createElement("div");
+          wrap.style.width = "256px";
+          wrap.style.height = "256px";
+          wrap.style.overflow = "hidden";
+          const img = document.createElement("img");
+          img.alt = "";
+          img.setAttribute("role", "presentation");
+          img.style.display = "block";
+          img.style.maxWidth = "none";
+          wrap.appendChild(img);
+
+          const applyShift = (shift) => {
+            const scale = 1 << shift;
+            const qx = coords.x & (scale - 1);
+            const qy = coords.y & (scale - 1);
+            img.style.width = `${256 * scale}px`;
+            img.style.height = `${256 * scale}px`;
+            img.style.transform = shift > 0 ? `translate(${-qx * 256}px, ${-qy * 256}px)` : "none";
+          };
+
+          const chain = this.options.epoch === "2man" ? ["00", "01", "02"] : (this.options.epoch === "00" ? ["01", "02"] : []);
+          let fallbackIdx = 0;
+          let triedGazo = false;
+
+          img.onload = () => done(null, wrap);
+          img.onerror = () => {
+            if (fallbackIdx < chain.length) {
+              const spec = this._kjSpecForEpoch(coords, chain[fallbackIdx++]);
+              applyShift(spec.shift);
+              img.src = spec.url;
+            } else if (!triedGazo) {
+              triedGazo = true;
+              const zG = Math.min(coords.z, 17);
+              const shG = coords.z - zG;
+              applyShift(shG);
+              img.src = `https://cyberjapandata.gsi.go.jp/xyz/gazo1/${zG}/${coords.x >> shG}/${coords.y >> shG}.jpg`;
+            } else {
+              done(new Error("tile missing"), wrap);
+            }
+          };
+
+          const first = this._kjSpecForEpoch(coords, this.options.epoch);
+          applyShift(first.shift);
+          img.src = first.url;
+          return wrap;
+        }
+      });
+
+      // Live z=17 1m Airborne LiDAR Red-Relief / CS立体図 Canvas Decoder (`dem1a_png` -> automatic `dem5a_png` z=15 fallback!)
+      const GsiDemRedReliefLayer = L.GridLayer.extend({
+        createTile: function(coords, done) {
+          const canvas = document.createElement("canvas");
+          canvas.width = 256; canvas.height = 256;
+          const ctx = canvas.getContext("2d");
+          const z = coords.z;
+          const metersPerPx = (40075016.686 * Math.cos((34.77 * Math.PI) / 180)) / (256 * Math.pow(2, Math.min(z, 17)));
+
+          const renderElevationImg = (img, sx, sy, sw, sh, scaleFactor) => {
+            const tmp = document.createElement("canvas");
+            tmp.width = 256; tmp.height = 256;
+            const tctx = tmp.getContext("2d");
+            tctx.imageSmoothingEnabled = false;
+            tctx.drawImage(img, sx, sy, sw, sh, 0, 0, 256, 256);
+            const src = tctx.getImageData(0, 0, 256, 256).data;
+            const elev = new Float32Array(256 * 256);
+            let valid = 0;
+            for (let i = 0; i < 65536; i++) {
+              const r = src[i * 4], g = src[i * 4 + 1], b = src[i * 4 + 2];
+              if (r === 128 && g === 0 && b === 0) { elev[i] = NaN; continue; }
+              let v = (r << 16) | (g << 8) | b;
+              if (v >= 0x800000) v -= 0x1000000;
+              elev[i] = v * 0.01;
+              valid++;
+            }
+            if (valid < 64) return false;
+            const out = ctx.createImageData(256, 256);
+            const dst = out.data;
+            const dx = metersPerPx * scaleFactor;
+            for (let y = 0; y < 256; y++) {
+              const ym = Math.max(0, y - 1), yp = Math.min(255, y + 1);
+              const y2m = Math.max(0, y - 3), y2p = Math.min(255, y + 3);
+              for (let x = 0; x < 256; x++) {
+                const idx = y * 256 + x;
+                const h0 = elev[idx];
+                if (Number.isNaN(h0)) { dst[idx * 4 + 3] = 0; continue; }
+                const xm = Math.max(0, x - 1), xp = Math.min(255, x + 1);
+                const x2m = Math.max(0, x - 3), x2p = Math.min(255, x + 3);
+                const hl = elev[y * 256 + xm], hr = elev[y * 256 + xp];
+                const hu = elev[ym * 256 + x], hd = elev[yp * 256 + x];
+                const gx = (Number.isNaN(hr) || Number.isNaN(hl)) ? 0 : (hr - hl) / (2 * dx);
+                const gy = (Number.isNaN(hd) || Number.isNaN(hu)) ? 0 : (hd - hu) / (2 * dx);
+                const slopeDeg = (Math.atan(Math.hypot(gx, gy)) * 180) / Math.PI;
+                // Local convexity / openness proxy (ridge/platform edge bright ivory, ditch/cut dark indigo-red, steep scarp crimson!)
+                const nbrMean = 0.25 * (
+                  (Number.isNaN(elev[y * 256 + x2m]) ? h0 : elev[y * 256 + x2m]) +
+                  (Number.isNaN(elev[y * 256 + x2p]) ? h0 : elev[y * 256 + x2p]) +
+                  (Number.isNaN(elev[y2m * 256 + x]) ? h0 : elev[y2m * 256 + x]) +
+                  (Number.isNaN(elev[y2p * 256 + x]) ? h0 : elev[y2p * 256 + x])
+                );
+                const conv = Math.max(-1.5, Math.min(1.5, (h0 - nbrMean) / Math.max(0.6, dx * 0.9)));
+                // NW hillshade + Chiba Red Relief blend: flat leveled terraces pop bright warm ivory against crimson scarps!
+                const shade = Math.max(0.15, Math.min(1.15, 0.78 - 0.35 * gx - 0.35 * gy + 0.22 * conv));
+                const sNorm = Math.min(1.0, slopeDeg / 40.0);
+                dst[idx * 4]     = Math.min(255, Math.max(0, Math.round((248 - 35 * sNorm) * shade)));
+                dst[idx * 4 + 1] = Math.min(255, Math.max(0, Math.round((242 - 168 * sNorm) * shade)));
+                dst[idx * 4 + 2] = Math.min(255, Math.max(0, Math.round((226 - 185 * sNorm) * shade)));
+                dst[idx * 4 + 3] = 255;
+              }
+            }
+            ctx.putImageData(out, 0, 0);
+            return true;
+          };
+
+          const tryDem5a = () => {
+            const z5 = Math.min(z, 15);
+            const shift = z - z5;
+            const x5 = coords.x >> shift, y5 = coords.y >> shift;
+            const sub = 1 << shift;
+            const sw = 256 / sub;
+            const sx = (coords.x - (x5 << shift)) * sw;
+            const sy = (coords.y - (y5 << shift)) * sw;
+            const im5 = new Image();
+            im5.crossOrigin = "anonymous";
+            im5.onload = () => { renderElevationImg(im5, sx, sy, sw, sw, 1.0); done(null, canvas); };
+            im5.onerror = () => done(null, canvas);
+            im5.src = `https://cyberjapandata.gsi.go.jp/xyz/dem5a_png/${z5}/${x5}/${y5}.png`;
+          };
+
+          if (z >= 14) {
+            const z1 = Math.min(z, 17);
+            const shift = z - z1;
+            const x1 = coords.x >> shift, y1 = coords.y >> shift;
+            const sub = 1 << shift;
+            const sw = 256 / sub;
+            const sx = (coords.x - (x1 << shift)) * sw;
+            const sy = (coords.y - (y1 << shift)) * sw;
+            const im1 = new Image();
+            im1.crossOrigin = "anonymous";
+            im1.onload = () => {
+              if (!renderElevationImg(im1, sx, sy, sw, sw, 1.0)) tryDem5a();
+              else done(null, canvas);
+            };
+            im1.onerror = tryDem5a;
+            im1.src = `https://cyberjapandata.gsi.go.jp/xyz/dem1a_png/${z1}/${x1}/${y1}.png`;
+          } else {
+            tryDem5a();
+          }
+          return canvas;
+        }
+      });
+
+      let activeWarperMapId = 716; // Default georeferenced sheet; updated dynamically via H-GIS geosearch API
+      let activeWarperTitle = "H-GIS Georeferenced Sheet";
+
+      // Catalog of 30 verified live tile layers!
+      const LAYER_CATALOG = [
+        // Historical Imperial & Meiji/Edo Topographic Surveys
+        { id: "kj_2man", group: "Historical Topo", label: "1888–98 Meiji 1:20k Survey", make: () => new KjDynamicLayer("", { epoch: "2man", maxNativeZoom: 16, maxZoom: 19, attribution: "今昔マップ (明治)" }) },
+        { id: "kj_00", group: "Historical Topo", label: "1916–24 Taishō Survey", make: () => new KjDynamicLayer("", { epoch: "00", maxNativeZoom: 16, maxZoom: 19, attribution: "今昔マップ (大正)" }) },
+        { id: "kj_01", group: "Historical Topo", label: "1930–45 Imperial 1:25k Survey", make: () => new KjDynamicLayer("", { epoch: "01", maxNativeZoom: 16, maxZoom: 19, attribution: "今昔マップ (昭和戦前)" }) },
+        { id: "kj_02", group: "Historical Topo", label: "1946–58 Postwar Survey", make: () => new KjDynamicLayer("", { epoch: "02", maxNativeZoom: 16, maxZoom: 19, attribution: "今昔マップ (戦後直後)" }) },
+        { id: "kj_03", group: "Historical Topo", label: "1965–75 Topo Survey", make: () => new KjDynamicLayer("", { epoch: "03", maxNativeZoom: 16, maxZoom: 19, attribution: "今昔マップ (1965–75)" }) },
+        { id: "naro_rapid", group: "Historical Topo", label: "1880–86 NARO Kantō Rapid", make: () => L.tileLayer("https://boiledorange73.sakura.ne.jp/ws/tile/Kanto_Rapid-900913/{z}/{x}/{y}.png", { maxNativeZoom: 17, maxZoom: 19, attribution: "農研機構 (迅速測図)" }) },
+        { id: "naro_tokyo5k", group: "Historical Topo", label: "1883–84 Tokyo 1:5,000", make: () => L.tileLayer("https://boiledorange73.sakura.ne.jp/ws/tile/Tokyo5000-900913/{z}/{x}/{y}.png", { maxNativeZoom: 17, maxZoom: 19, attribution: "参謀本部 東京五千分一" }) },
+        { id: "hgis_warper", group: "Historical Topo", label: "H-GIS Georeferenced Sheet", make: () => L.tileLayer(`https://mapwarper.h-gis.jp/maps/tile/${activeWarperMapId}/{z}/{x}/{y}.png`, { maxNativeZoom: 18, maxZoom: 19, attribution: "日本版MapWarper" }) },
+
+        // Canopy-Penetrating LiDAR & Geomorphology
+        { id: "lidar_cs1m", group: "LiDAR & Geomorph", label: "1 m Bare-Earth LiDAR Red-Relief", make: () => new GsiDemRedReliefLayer({ maxZoom: 19, attribution: "国土地理院 DEM1A" }) },
+        { id: "gsi_hillshade", group: "LiDAR & Geomorph", label: "GSI LiDAR Hillshade", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/hillshademap/{z}/{x}/{y}.png", { maxNativeZoom: 16, maxZoom: 19, attribution: "国土地理院 (陰影起伏図)" }) },
+        { id: "gsi_slope", group: "LiDAR & Geomorph", label: "GSI LiDAR Slope", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/slopemap/{z}/{x}/{y}.png", { maxNativeZoom: 15, maxZoom: 19, attribution: "国土地理院 (傾斜量図)" }) },
+        { id: "gsi_sekishoku", group: "LiDAR & Geomorph", label: "GSI Macro Red-Relief", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/sekishoku/{z}/{x}/{y}.png", { maxNativeZoom: 14, maxZoom: 19, attribution: "国土地理院 (赤色立体地図)" }) },
+        { id: "gsi_relief", group: "LiDAR & Geomorph", label: "GSI Elevation Relief", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png", { maxNativeZoom: 15, maxZoom: 19, attribution: "国土地理院 (色別標高図)" }) },
+        { id: "gsi_swale", group: "LiDAR & Geomorph", label: "GSI Meiji Wetland & Moat", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/swale/{z}/{x}/{y}.png", { maxNativeZoom: 16, maxZoom: 19, attribution: "国土地理院 (明治期の低湿地)" }) },
+        { id: "gsi_lcm25k", group: "LiDAR & Geomorph", label: "GSI 1:25k Landform", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/lcm25k_2012/{z}/{x}/{y}.png", { maxNativeZoom: 16, maxZoom: 19, attribution: "国土地理院 (土地条件図)" }) },
+        { id: "gsi_lcmfc2", group: "LiDAR & Geomorph", label: "GSI Flood Geomorphology", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/lcmfc2/{z}/{x}/{y}.png", { maxNativeZoom: 16, maxZoom: 19, attribution: "国土地理院 (治水地形分類図)" }) },
+        { id: "gsi_afm", group: "LiDAR & Geomorph", label: "GSI Active Faults & Scarps", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/afm/{z}/{x}/{y}.png", { maxNativeZoom: 16, maxZoom: 19, attribution: "国土地理院 (活断層図)" }) },
+        { id: "gsi_landslide", group: "LiDAR & Geomorph", label: "Steep Slope Zones", make: () => L.tileLayer("https://disaportaldata.gsi.go.jp/raster/05_kyukeishakeikaikuiki/{z}/{x}/{y}.png", { maxNativeZoom: 17, maxZoom: 19, attribution: "重ねるハザードマップ" }) },
+
+        // Historical Aerial Photography Time-Series
+        { id: "gsi_riku10", group: "Historical Aerials", label: "1936–42 Imperial Army Aerial", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/ort_riku10/{z}/{x}/{y}.png", { maxNativeZoom: 18, maxZoom: 19, attribution: "国土地理院 (陸軍撮影)" }) },
+        { id: "gsi_usa10", group: "Historical Aerials", label: "1945–50 US Military Aerial", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/ort_USA10/{z}/{x}/{y}.png", { maxNativeZoom: 17, maxZoom: 19, attribution: "国土地理院 (米軍撮影)" }) },
+        { id: "gsi_old10", group: "Historical Aerials", label: "1961–69 Monochrome Aerial", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/ort_old10/{z}/{x}/{y}.png", { maxNativeZoom: 17, maxZoom: 19, attribution: "国土地理院 (1961–69)" }) },
+        { id: "gsi_gazo1", group: "Historical Aerials", label: "1974–78 Color Aerial", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/gazo1/{z}/{x}/{y}.jpg", { maxNativeZoom: 17, maxZoom: 19, attribution: "国土地理院 (1974–78)" }) },
+        { id: "gsi_gazo2", group: "Historical Aerials", label: "1979–83 Color Aerial", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/gazo2/{z}/{x}/{y}.jpg", { maxNativeZoom: 17, maxZoom: 19, attribution: "国土地理院 (1979–83)" }) },
+        { id: "gsi_gazo3", group: "Historical Aerials", label: "1984–86 Color Aerial", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/gazo3/{z}/{x}/{y}.jpg", { maxNativeZoom: 17, maxZoom: 19, attribution: "国土地理院 (1984–86)" }) },
+        { id: "gsi_gazo4", group: "Historical Aerials", label: "1987–90 Color Aerial", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/gazo4/{z}/{x}/{y}.jpg", { maxNativeZoom: 17, maxZoom: 19, attribution: "国土地理院 (1987–90)" }) },
+
+        // Modern Satellite, Leaf-Off Aerials & Vector Topo
+        { id: "esri_sat", group: "Modern Sat & Topo", label: "Esri World Imagery", make: () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 19, maxZoom: 19, attribution: "Esri, Maxar" }) },
+        { id: "gsi_ortho", group: "Modern Sat & Topo", label: "GSI Seamless Ortho", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", { maxNativeZoom: 18, maxZoom: 19, attribution: "国土地理院 (最新写真)" }) },
+        { id: "gsi_nendo2021", group: "Modern Sat & Topo", label: "GSI 2021 Leaf-Off Ortho", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/nendophoto2021/{z}/{x}/{y}.png", { maxNativeZoom: 18, maxZoom: 19, attribution: "国土地理院 (2021年度写真)" }) },
+        { id: "gsi_nendo2020", group: "Modern Sat & Topo", label: "GSI 2020 Ortho", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/nendophoto2020/{z}/{x}/{y}.png", { maxNativeZoom: 18, maxZoom: 19, attribution: "国土地理院 (2020年度写真)" }) },
+        { id: "gsi_std", group: "Modern Sat & Topo", label: "GSI Standard Topo", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", { maxNativeZoom: 18, maxZoom: 19, attribution: "国土地理院 (標準地図)" }) },
+        { id: "gsi_pale", group: "Modern Sat & Topo", label: "GSI Pale Survey", make: () => L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", { maxNativeZoom: 18, maxZoom: 19, attribution: "国土地理院 (淡色地図)" }) },
+        { id: "osm", group: "Modern Sat & Topo", label: "OpenStreetMap", make: () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxNativeZoom: 19, maxZoom: 19, attribution: "&copy; OpenStreetMap" }) }
+      ];
+
+      function buildOptionsHtml(includeNone) {
+        const groups = {};
+        for (const item of LAYER_CATALOG) {
+          (groups[item.group] = groups[item.group] || []).push(item);
+        }
+        let html = includeNone ? `<option value="none">None (No Overlay on Pane A)</option>` : "";
+        for (const [gName, arr] of Object.entries(groups)) {
+          html += `<optgroup label="${gName}">`;
+          for (const it of arr) html += `<option value="${it.id}">${it.label}</option>`;
+          html += `</optgroup>`;
+        }
+        return html;
+      }
+
+      function parseUrlTarget() {
+        if (location.hash && location.hash.startsWith("#")) {
+          const parts = location.hash.slice(1).split("/");
+          if (parts.length >= 3) {
+            const hz = Number(parts[0]), hlat = Number(parts[1]), hlon = Number(parts[2]);
+            const hcode = parts[3] ? decodeURIComponent(parts[3]) : "";
+            if (!Number.isNaN(hlat) && !Number.isNaN(hlon)) {
+              return { lat: hlat, lon: hlon, z: Number.isNaN(hz) ? 17 : hz, code: hcode };
+            }
+          }
+        }
+        const sp = new URLSearchParams(location.search);
+        const qlat = Number(sp.get("lat"));
+        const qlon = Number(sp.get("lon") ?? sp.get("lng"));
+        const qz = Number(sp.get("z") ?? sp.get("zoom") ?? 17);
+        const qcode = sp.get("id") || sp.get("code") || sp.get("site") || "";
+        if (sp.has("lat") && (sp.has("lon") || sp.has("lng")) && !Number.isNaN(qlat) && !Number.isNaN(qlon)) {
+          return { lat: qlat, lon: qlon, z: Number.isNaN(qz) ? 17 : qz, code: qcode };
+        }
+        return null;
+      }
+
+      // Initialize 4 synchronized Leaflet panes
+      const maps = [];
+      const paneBaseLayers = [null, null, null, null];
+      const markerGroups = [];
+      const shizuokaBounds = [[34.7259, 137.8966], [34.8172, 138.0072]];
+      const bootTarget = parseUrlTarget();
+
+      for (let i = 0; i < 4; i++) {
+        const m = L.map(`map-${i}`, {
+          center: bootTarget ? [bootTarget.lat, bootTarget.lon] : [34.772, 137.955],
+          zoom: bootTarget ? bootTarget.z : 15,
+          maxZoom: 19,
+          zoomControl: i === 0,
+          attributionControl: i === 0 || i === 3
+        });
+        L.rectangle(shizuokaBounds, { color: "#34d399", weight: 1.8, fillOpacity: 0.015, dashArray: "6 4" }).addTo(m);
+        maps.push(m);
+        markerGroups.push(L.layerGroup().addTo(m));
+      }
+
+      function makeLayerById(id) {
+        const spec = LAYER_CATALOG.find((x) => x.id === id) || LAYER_CATALOG[0];
+        return spec.make();
+      }
+
+      const paneSelects = document.querySelectorAll(".pane-layer-sel");
+      const defaults = ["kj_2man", "kj_01", "lidar_cs1m", "esri_sat"];
+      paneSelects.forEach((sel, idx) => {
+        sel.innerHTML = buildOptionsHtml(false);
+        sel.value = defaults[idx];
+        paneBaseLayers[idx] = makeLayerById(defaults[idx]).addTo(maps[idx]);
+        sel.addEventListener("change", () => setPaneLayer(idx, sel.value));
+      });
+
+      let pane0Overlay = null;
+      const ovSel = document.getElementById("overlay-select");
+      ovSel.innerHTML = buildOptionsHtml(true);
+      ovSel.value = "none";
+      const opInput = document.getElementById("overlay-opacity");
+      const opVal = document.getElementById("op-val");
+      opVal.textContent = opInput.value + "%";
+
+      function setPaneLayer(idx, layerId) {
+        if (paneBaseLayers[idx]) maps[idx].removeLayer(paneBaseLayers[idx]);
+        paneBaseLayers[idx] = makeLayerById(layerId).addTo(maps[idx]);
+        document.querySelector(`.pane-layer-sel[data-pane="${idx}"]`).value = layerId;
+        if (idx === 0 && pane0Overlay) pane0Overlay.bringToFront();
+      }
+
+      ovSel.addEventListener("change", () => {
+        if (pane0Overlay) { maps[0].removeLayer(pane0Overlay); pane0Overlay = null; }
+        if (ovSel.value !== "none") {
+          pane0Overlay = makeLayerById(ovSel.value).setOpacity(Number(opInput.value) / 100).addTo(maps[0]);
+        }
+      });
+      opInput.addEventListener("input", () => {
+        opVal.textContent = opInput.value + "%";
+        if (pane0Overlay) pane0Overlay.setOpacity(Number(opInput.value) / 100);
+      });
+
+      // Lockstep Pan/Zoom Synchronization across all visible panes!
+      let isSyncing = false;
+      function updateArchiveBar() {
+        const c = maps[0].getCenter();
+        const z = maps[0].getZoom();
+        const lat = c.lat.toFixed(5), lon = c.lng.toFixed(5);
+        document.getElementById("center-readout").textContent = `${lat}, ${lon} · z${z}`;
+        const d = 0.015;
+        const reg = nearestKjReg(c.lat, c.lng);
+        document.getElementById("center-links").innerHTML = `
+          <a href="https://heritagemap.nabunken.go.jp/?lat=${lat}&lng=${lon}&zoom=16.0&bearing=0.0&pitch=0.0" target="_blank" rel="noopener">文化財総覧 ↗</a>
+          <a href="https://maps.qchizu.jp/#17/${lat}/${lon}/&base=pale&ls=pale%7Cdem1a_cs&disp=11" target="_blank" rel="noopener">Q地図 1m CS ↗</a>
+          <a href="https://ktgis.net/kjmapw/kjmapw.html?lat=${lat}&lng=${lon}&zoom=16&dataset=${reg.folder}&age=0&screen=2" target="_blank" rel="noopener">今昔マップ ↗</a>
+          <a href="https://service.gsi.go.jp/map-photos/?lat=${lat}&lon=${lon}&zoom=15" target="_blank" rel="noopener">GSI 原図・写真 ↗</a>
+          <a href="https://mapwarper.h-gis.jp/maps/geosearch?bbox=${(c.lng-d).toFixed(4)},${(c.lat-d).toFixed(4)},${(c.lng+d).toFixed(4)},${(c.lat+d).toFixed(4)}" target="_blank" rel="noopener">H-GIS ↗</a>
+          <a href="https://maps.gsi.go.jp/#17/${lat}/${lon}/&base=ort&ls=ort%7Chillshademap&disp=11" target="_blank" rel="noopener">地理院地図 ↗</a>
+          <a href="https://www.google.com/maps/@?api=1&map_action=map&center=${lat},${lon}&zoom=18&basemap=satellite" target="_blank" rel="noopener">Satellite ↗</a>
+        `;
+      }
+
+      maps.forEach((srcMap, idx) => {
+        srcMap.on("move", () => {
+          if (isSyncing) return;
+          isSyncing = true;
+          const c = srcMap.getCenter();
+          const z = srcMap.getZoom();
+          maps.forEach((dst, j) => {
+            if (j !== idx) dst.setView(c, z, { animate: false });
+          });
+          updateArchiveBar();
+          isSyncing = false;
+        });
+      });
+      updateArchiveBar();
+
+      // Layout Mode Switcher (1-pane, 2-pane, 4-pane At-a-Glance)
+      const gridEl = document.getElementById("pane-grid");
+      function setPaneMode(modeNum) {
+        gridEl.className = `pane-grid mode-${modeNum}`;
+        for (let i = 0; i < 4; i++) {
+          document.getElementById(`pane-${i}`).classList.toggle("hidden", i >= modeNum);
+        }
+        setTimeout(() => maps.forEach((m) => m.invalidateSize()), 40);
+      }
+
+      document.getElementById("mode-btns").addEventListener("click", (e) => {
+        const btn = e.target.closest(".chip");
+        if (!btn || !btn.dataset.mode) return;
+        for (const b of document.querySelectorAll("#mode-btns .chip")) b.classList.toggle("active", b === btn);
+        setPaneMode(Number(btn.dataset.mode));
+      });
+
+      const PRESETS = {
+        shrine_hunt: ["kj_2man", "kj_01", "lidar_cs1m", "esri_sat"],
+        epochs4: ["kj_2man", "kj_00", "kj_01", "gsi_std"],
+        aerials4: ["gsi_usa10", "gsi_old10", "gsi_gazo1", "gsi_nendo2021"],
+        terrain4: ["lidar_cs1m", "gsi_slope", "gsi_swale", "gsi_ortho"]
+      };
+      document.getElementById("preset-btns").addEventListener("click", (e) => {
+        const btn = e.target.closest(".chip");
+        if (!btn || !btn.dataset.preset) return;
+        for (const b of document.querySelectorAll("#preset-btns .chip[data-preset]")) b.classList.toggle("active", b === btn);
+        const layers = PRESETS[btn.dataset.preset];
+        if (layers) layers.forEach((lid, i) => setPaneLayer(i, lid));
+      });
+
+      // Dynamic H-GIS / UC Berkeley MapWarper per-bbox discovery!
+      document.getElementById("btn-warper-scan").addEventListener("click", async () => {
+        const b = maps[0].getBounds();
+        const btn = document.getElementById("btn-warper-scan");
+        btn.textContent = "⏳ Querying H-GIS...";
+        try {
+          const url = `https://mapwarper.h-gis.jp/maps/geosearch?bbox=${b.getWest().toFixed(4)},${b.getSouth().toFixed(4)},${b.getEast().toFixed(4)},${b.getNorth().toFixed(4)}&format=json&per_page=15`;
+          const r = await fetch(url);
+          const j = await r.json();
+          const items = j.items || [];
+          if (items.length > 0) {
+            activeWarperMapId = items[0].id;
+            activeWarperTitle = items[0].title || `Map #${items[0].id}`;
+            setPaneLayer(0, "hgis_warper");
+            btn.textContent = `✓ Sheet #${activeWarperMapId}: ${activeWarperTitle.slice(0, 14)}`;
+          } else {
+            btn.textContent = "No Warper Sheet in BBox";
+          }
+        } catch {
+          btn.textContent = "Open H-GIS Link Below ↘";
+        }
+      });
+
+      const IS_LOCAL_DEV =
+        (location.hostname === "127.0.0.1" || location.hostname === "localhost") &&
+        new URLSearchParams(location.search).get("public") !== "1";
+      if (IS_LOCAL_DEV) {
+        const nv = document.getElementById("nav-voter-link");
+        if (nv) nv.style.display = "inline";
+      }
+
+      const allItems = [...NATIONWIDE_CORPUS];
+      const confirmedByKey = new Map();
+
+      function updateGtStrip(summary) {
+        if (!summary) return;
+        const bc = summary.counts_by_class || {};
+        const el = document.getElementById("atlas-gt-strip");
+        if (el) {
+          const voterHtml = IS_LOCAL_DEV
+            ? `<a class="back-link" href="./symbol_labeler_r6.html" style="font-size:10.5px;color:#bae6fd">Vote R6 + 9-Tier Deck ↗</a>`
+            : "";
+          el.innerHTML = `<span><b>${summary.confirmed_positive_count || 318}</b> verified · ${bc.shrine_torii || 0} ⛩ · ${bc.temple_manji || 0} 卍 · ${bc.burial_mound || 0} ∴ · ${bc.castle_ruin || 0} castles · ${bc.mine_quarry || 0} mines</span>${voterHtml}`;
+        }
+      }
+
+      window.confirmSiteInDataset = async function(itemId, vote) {
+        const it = allItems.find(x => x.id === itemId);
+        if (!it) return;
+        const reg = nearestKjReg(it.lat, it.lon);
+        const curVote = it.humanVote === vote ? "CLEAR" : vote;
+        it.humanVote = curVote === "CLEAR" ? null : curVote;
+        if (it.humanVote === "T") { it.group = "vanished_torii"; it.humanConfirmed = true; it.humanLabel = "CONFIRMED ⛩ SHRINE"; }
+        else if (it.humanVote === "M") { it.group = "vanished_manji"; it.humanConfirmed = true; it.humanLabel = "CONFIRMED 卍 TEMPLE"; }
+        else if (it.humanVote === "B") { it.group = "vanished_bun"; it.humanConfirmed = true; it.humanLabel = "CONFIRMED 文 SCHOOL"; }
+        else if (it.humanVote === "K") { it.group = "haison"; it.humanConfirmed = true; it.humanLabel = "CONFIRMED ⚒ MINE"; }
+        else if (it.humanVote === "C") { it.group = "castle_ruin"; it.humanConfirmed = true; it.humanLabel = "CONFIRMED ⛫ CASTLE"; }
+        else if (it.humanVote === "G") { it.group = "burial_mound"; it.humanConfirmed = true; it.humanLabel = "CONFIRMED ∴ MOUND"; }
+        else if (it.humanVote === "N") { it.humanConfirmed = false; it.humanLabel = "REJECTED (✕)"; }
+        else { it.humanConfirmed = false; it.humanLabel = null; }
+        renderItems();
+        if (!location.hostname.endsWith("github.io")) {
+          try {
+            const src = it.humanCode && it.humanCode.startsWith("M") ? "r4" : (it.humanCode && it.humanCode.startsWith("V") ? "r3" : "atlas");
+            const res = await fetch("/api/vote", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                source: src,
+                code: it.humanCode || it.id,
+                vote: curVote,
+                lat: it.lat,
+                lon: it.lon,
+                region_folder: reg.folder,
+                region_short: reg.folder,
+                title: it.title
+              })
+            });
+            const js = await res.json();
+            if (js.ok) updateGtStrip(js.summary);
+          } catch (_) {}
+        }
+      };
+
+      function confirmButtonsHtml(item) {
+        if (!IS_LOCAL_DEV) return "";
+        const hv = item.humanVote || "";
+        return `
+          <div class="confirm-row" onclick="event.stopPropagation()">
+            <span style="font-size:10px;color:#8ea0b8;align-self:center;margin-right:2px">Confirm:</span>
+            <button type="button" class="cbtn ${hv==='T'?'active':''}" onclick="confirmSiteInDataset('${item.id}','T')" title="Confirm as Shrine (shrine_torii)">⛩</button>
+            <button type="button" class="cbtn ${hv==='M'?'active':''}" onclick="confirmSiteInDataset('${item.id}','M')" title="Confirm as Temple (temple_manji)">卍</button>
+            <button type="button" class="cbtn ${hv==='B'?'active':''}" onclick="confirmSiteInDataset('${item.id}','B')" title="Confirm as School (school_bun)">文</button>
+            <button type="button" class="cbtn ${hv==='K'?'active':''}" onclick="confirmSiteInDataset('${item.id}','K')" title="Confirm as Mine (mine_quarry)">⚒ Mine</button>
+            <button type="button" class="cbtn ${hv==='C'?'active':''}" onclick="confirmSiteInDataset('${item.id}','C')" title="Confirm as Castle Ground (castle_ruin)">⛫ Castle</button>
+            <button type="button" class="cbtn ${hv==='G'?'active':''}" onclick="confirmSiteInDataset('${item.id}','G')" title="Confirm as Burial Mound / Kofun (burial_mound)">∴ Kofun</button>
+            <button type="button" class="cbtn rej ${hv==='N'?'active':''}" onclick="confirmSiteInDataset('${item.id}','N')" title="Reject false positive">✕</button>
+          </div>`;
+      }
+
+      function popupHtml(item) {
+        const lat = item.lat.toFixed(2), lon = item.lon.toFixed(2);
+        const reg = nearestKjReg(item.lat, item.lon);
+        const condHtml = item.distBldg !== undefined
+          ? `<div style="margin-bottom:5px;font-size:11.5px" class="${item.distBldg > 25 ? 'cond-ruin' : 'cond-bldg'}">${item.distBldg > 25 ? '✓ Pure Forest / Bare-Earth Ruin (nearest 1:2,500 roof: ' + item.distBldg + 'm)' : '⚠ Unmapped Roof / Hall on Site (' + item.distBldg + 'm to 1:2,500 building)'}</div>`
+          : "";
+        const gtNote = item.humanLabel ? `<div style="margin-bottom:4px;font-size:11px;font-weight:700;color:#4ade80">✓ Dataset Ground Truth: ${item.humanLabel}</div>` : "";
+        return `
+          <div style="min-width:268px">
+            <div style="font-weight:700;font-size:13px;margin-bottom:4px">${item.title}</div>
+            ${gtNote}
+            ${condHtml}
+            <div style="color:#9fb0c7;font-size:11.5px;margin-bottom:6px">${item.note}</div>
+            <div style="font-family:monospace;font-size:11px;margin-bottom:6px">${lat}, ${lon}</div>
+            ${confirmButtonsHtml(item)}
+            <div style="display:flex;flex-wrap:wrap;gap:7px;font-size:11.5px;margin-top:7px">
+              <a href="https://heritagemap.nabunken.go.jp/?lat=${lat}&lng=${lon}&zoom=16.5" target="_blank" rel="noopener">文化財総覧 ↗</a>
+              <a href="https://maps.qchizu.jp/#17/${lat}/${lon}/&base=pale&ls=pale%7Cdem1a_cs&disp=11" target="_blank" rel="noopener">Q地図 1m CS ↗</a>
+              <a href="https://ktgis.net/kjmapw/kjmapw.html?lat=${lat}&lng=${lon}&zoom=16&dataset=${reg.folder}&age=0&screen=2" target="_blank" rel="noopener">今昔マップ ↗</a>
+              <a href="https://www.google.com/maps/@?api=1&map_action=map&center=${lat},${lon}&zoom=18&basemap=satellite" target="_blank" rel="noopener">Google Sat ↗</a>
+            </div>
+          </div>`;
+      }
+
+      let activeFilter = "all";
+      let ruinOnly = false;
+
+      const markerById = new Map();
+
+      function renderItems() {
+        markerGroups.forEach((mg) => mg.clearLayers());
+        markerById.clear();
+        const listEl = document.getElementById("site-list");
+        listEl.innerHTML = "";
+
+        const filtered = allItems.filter((it) => {
+          if (it.humanVote === "N") return false;
+          if (ruinOnly && it.distBldg !== undefined && it.distBldg <= 25) return false;
+          if (activeFilter === "all") return true;
+          if (activeFilter === "confirmed") return it.humanConfirmed === true;
+          if (activeFilter === "shizuoka_100km2") return it.in100km2 === true;
+          return it.group === activeFilter;
+        });
+
+        for (const it of filtered) {
+          const color =
+            it.group === "vanished_torii" ? "#f43f5e" :
+            it.group === "vanished_manji" ? "#38bdf8" :
+            it.group === "vanished_bun" ? "#fbbf24" :
+            it.group === "castle_ruin" ? "#fb923c" :
+            it.group === "burial_mound" ? "#2dd4bf" :
+            it.group === "linear_earthwork" ? "#a3e635" :
+            it.group === "megalith_iwakura" ? "#e879f9" :
+            it.group === "lidar" ? "#34d399" :
+            it.group === "haison" ? "#facc15" : "#f59e0b";
+
+          let primaryMarker = null;
+          markerGroups.forEach((mg, idx) => {
+            const m = L.circleMarker([it.lat, it.lon], {
+              radius: (it.group.startsWith("vanished") || it.group === "castle_ruin" || it.group === "burial_mound") ? 6.5 : 5.5,
+              color: "#0b0f16",
+              weight: 1.5,
+              fillColor: color,
+              fillOpacity: 0.9
+            });
+            if (idx === 0) {
+              m.bindPopup(popupHtml(it), { autoPanPaddingTopLeft: [16, 48], autoPanPaddingBottomRight: [16, 16] });
+              primaryMarker = m;
+              if (it.id) markerById.set(String(it.id), m);
+              if (it.humanCode) markerById.set(String(it.humanCode), m);
+            }
+            m.on("click", () => {
+              maps[0].flyTo([it.lat, it.lon], Math.min(Math.max(maps[0].getZoom(), 14), 15), { duration: 0.5 });
+              if (primaryMarker) primaryMarker.openPopup();
+            });
+            m.addTo(mg);
+          });
+
+          const card = document.createElement("div");
+          card.className = "card";
+          const tagCls = it.humanConfirmed ? "tag-confirmed" : (
+            it.group === "vanished_torii" ? "tag-vanished" :
+            it.group === "vanished_manji" ? "tag-temple" :
+            it.group === "vanished_bun" ? "tag-school" :
+            it.group === "castle_ruin" ? "tag-castle" :
+            it.group === "burial_mound" ? "tag-mound" :
+            it.group === "lidar" ? "tag-lidar" :
+            it.group === "haison" ? "tag-haison" : "tag-shrine");
+          const tagLbl = it.humanLabel || (
+            it.group === "vanished_torii" ? "⛩ Shrine" :
+            it.group === "vanished_manji" ? "卍 Temple" :
+            it.group === "vanished_bun" ? "文 School" :
+            it.group === "castle_ruin" ? "Castle" :
+            it.group === "burial_mound" ? "∴ Mound" :
+            it.group === "linear_earthwork" ? "Earthwork" :
+            it.group === "megalith_iwakura" ? "Iwakura" :
+            it.group === "lidar" ? "0.5m LiDAR" :
+            it.group === "haison" ? "Mine / Haison" : "Shrine");
+          const codePrefix = (it.humanCode || it.id) ? `${it.humanCode || it.id} · ` : "";
+          const bldgBadge = it.distBldg !== undefined
+            ? ` · <span class="${it.distBldg > 25 ? 'cond-ruin' : 'cond-bldg'}">${it.distBldg > 25 ? '>' + it.distBldg + 'm' : it.distBldg + 'm'}</span>`
+            : "";
+          card.innerHTML = `
+            <div class="card-top">
+              <span>${it.title}</span>
+              <span class="tag ${tagCls}">${tagLbl}</span>
+            </div>
+            <div class="card-meta" style="font-family:var(--font-mono);font-size:10.5px">${codePrefix}≈${it.lat.toFixed(2)}, ${it.lon.toFixed(2)}${bldgBadge}</div>
+            ${confirmButtonsHtml(it)}
+          `;
+          card.addEventListener("click", () => {
+            maps[0].flyTo([it.lat, it.lon], 15, { duration: 0.55 });
+          });
+          listEl.appendChild(card);
+        }
+      }
+
+      document.getElementById("ruin-filter").addEventListener("change", (e) => {
+        ruinOnly = e.target.value === "pure_ruin";
+        renderItems();
+      });
+
+      document.getElementById("region-chips").addEventListener("click", (e) => {
+        const btn = e.target.closest(".chip");
+        if (!btn) return;
+        for (const b of document.querySelectorAll("#region-chips .chip")) b.classList.toggle("active", b === btn);
+        activeFilter = btn.dataset.filter;
+        if (activeFilter === "shizuoka_100km2" || activeFilter.startsWith("vanished") || activeFilter === "lidar") {
+          maps[0].flyTo([34.772, 137.952], 13, { duration: 0.65 });
+        } else if (activeFilter === "haison" || activeFilter === "shrine") {
+          maps[0].flyTo([36.3, 137.8], 6, { duration: 0.65 });
+        }
+        renderItems();
+      });
+
+      // Dynamically load verified Round-2/3 Pre-WW2 ⛩/卍/文/⛏, Confirmed Human Ground Truth & 0.5m LiDAR discoveries!
+      async function loadDynamicCatalogs() {
+        for (const base of ["./data", "../experiments/shrines/colab_outputs", "."]) {
+          try {
+            const r = await fetch(`${base}/historical_kyuhanzu_catalog.json`, { cache: "no-store" });
+            if (r.ok) {
+              const hj = await r.json();
+              const vanItems = [];
+              for (const [idx, v] of (hj.vanished_candidates || []).slice(0, 1000).entries()) {
+                const grp =
+                  v.kind === "shrine_torii" ? "vanished_torii" :
+                  v.kind === "temple_manji" ? "vanished_manji" :
+                  v.kind === "castle_ruin" ? "castle_ruin" :
+                  v.kind === "burial_mound" ? "burial_mound" :
+                  v.kind === "linear_earthwork" ? "linear_earthwork" :
+                  v.kind === "megalith_iwakura" ? "megalith_iwakura" :
+                  (v.kind === "mine_quarry" || v.kind === "haison_industrial") ? "haison" : "vanished_bun";
+                const sym =
+                  v.kind === "shrine_torii" ? "⛩ Shrine" :
+                  v.kind === "temple_manji" ? "卍 Temple" :
+                  v.kind === "castle_ruin" ? "Castle" :
+                  v.kind === "burial_mound" ? "∴ Mound" :
+                  v.kind === "linear_earthwork" ? "Earthwork" :
+                  v.kind === "megalith_iwakura" ? "Iwakura" :
+                  v.kind === "haison_industrial" ? "Haison" :
+                  v.kind === "mine_quarry" ? "Mine" : "文 School";
+                const hv =
+                  v.human_verified ? (
+                    v.kind === "shrine_torii" ? "T" :
+                    v.kind === "temple_manji" ? "M" :
+                    v.kind === "castle_ruin" ? "C" :
+                    v.kind === "burial_mound" ? "G" :
+                    v.kind === "linear_earthwork" ? "R" :
+                    v.kind === "megalith_iwakura" ? "I" :
+                    v.kind === "haison_industrial" ? "H" :
+                    v.kind === "mine_quarry" ? "K" : "B"
+                  ) : null;
+                const cleanTitle = v.wikidata_name || `${sym}${v.region_folder ? " (" + v.region_folder + ")" : ""}`;
+                const ocr = (v.ocr_kanji_nearby && v.ocr_kanji_nearby.length) ? ` · OCR: ${v.ocr_kanji_nearby.slice(0,2).join("/")}` : "";
+                const mdlTag = !v.human_verified ? (
+                  v.model_source ? ` · ${v.model_source}` : ""
+                ) : "";
+                const qaExtra = v.qa_note ? ` · ${v.qa_note}` : "";
+                vanItems.push({
+                  id: v.human_code || v.discovery_id || `VAN-${idx+1}`,
+                  humanCode: v.human_code || v.discovery_id || null,
+                  humanConfirmed: Boolean(v.human_verified),
+                  humanVote: hv,
+                  humanLabel: v.human_verified ? "Verified" : null,
+                  group: grp,
+                  in100km2: v.in100km2 !== undefined ? Boolean(v.in100km2) : true,
+                  distBldg: v.dist_gsi_bldg_m,
+                  title: cleanTitle,
+                  lat: v.lat,
+                  lon: v.lon,
+                  note: `Score=${Number(v.consensus_score || 0.85).toFixed(2)}${mdlTag}${ocr}${qaExtra}`
+                });
+              }
+              allItems.unshift(...vanItems);
+              break;
+            }
+          } catch {}
+        }
+
+        // Load authoritative human-confirmed ground-truth dataset (`confirmed_human_dataset.json`) across ALL regions!
+        try {
+          const rGt = await fetch(`./data/confirmed_human_dataset.json?t=${Date.now()}`, { cache: "no-store" });
+          if (rGt.ok) {
+            const gt = await rGt.json();
+            updateGtStrip(gt);
+            const extraConfirmed = [];
+            for (const p of (gt.confirmed_sites || [])) {
+              const dup = allItems.find(it =>
+                (p.code && it.humanCode === p.code) ||
+                Math.hypot((it.lat - p.lat) * 111000, (it.lon - p.lon) * 91000) < 50
+              );
+              if (dup) {
+                dup.humanConfirmed = true;
+                dup.humanVote = p.human_vote;
+                dup.humanCode = p.code;
+                dup.humanLabel = "Verified";
+                if (p.confirmed_class === "shrine_torii") dup.group = "vanished_torii";
+                else if (p.confirmed_class === "temple_manji") dup.group = "vanished_manji";
+                else if (p.confirmed_class === "school_bun") dup.group = "vanished_bun";
+                else if (p.confirmed_class === "castle_ruin") dup.group = "castle_ruin";
+                else if (p.confirmed_class === "burial_mound") dup.group = "burial_mound";
+                else if (p.confirmed_class === "mine_quarry") dup.group = "haison";
+              } else {
+                const grp =
+                  p.confirmed_class === "shrine_torii" ? "vanished_torii" :
+                  p.confirmed_class === "temple_manji" ? "vanished_manji" :
+                  p.confirmed_class === "castle_ruin" ? "castle_ruin" :
+                  p.confirmed_class === "burial_mound" ? "burial_mound" :
+                  p.confirmed_class === "mine_quarry" ? "haison" : "vanished_bun";
+                extraConfirmed.push({
+                  id: p.id,
+                  humanCode: p.code,
+                  humanConfirmed: true,
+                  humanVote: p.human_vote,
+                  humanLabel: "Verified",
+                  group: grp,
+                  in100km2: p.region_folder === "hamamatsu",
+                  title: p.site_name || `${String(p.confirmed_label || "").replace(/[⚒🪨🏚⛫]/g, "").trim()} (${p.region_short || p.region_folder})`,
+                  lat: p.lat,
+                  lon: p.lon,
+                  note: `${p.round} human-confirmed ground truth · Epoch: ${p.epoch || "hist"} · ${p.modern_status || ""}`
+                });
+              }
+            }
+            if (extraConfirmed.length) allItems.push(...extraConfirmed);
+          }
+        } catch {}
+
+        for (const base of ["./data", "../experiments/shrines/colab_outputs", "."]) {
+          try {
+            const r = await fetch(`${base}/lidar_shrine_benchmark.json`, { cache: "no-store" });
+            if (r.ok) {
+              const lj = await r.json();
+              for (const [idx, d] of (lj.top_unmapped_100km2_shrine_leads || []).slice(0, 25).entries()) {
+                if (d.lat && d.lon) {
+                  const f = d.features || {};
+                  allItems.push({
+                    id: d.id || `LID-${idx+1}`,
+                    group: "lidar",
+                    in100km2: true,
+                    title: `0.5m LiDAR Shrine Lead ${d.id || idx+1} (p=${d.shrine_prob})`,
+                    lat: d.lat,
+                    lon: d.lon,
+                    note: `Unmapped terrace · Slope ${f.bg_slope_deg}°→${f.pad_slope_deg}° · Pad ${f.best_pad_w_m}×${f.best_pad_d_m}m · CHM ${f.chm_p95_20m}m`
+                  });
+                }
+              }
+              break;
+            }
+          } catch {}
+        }
+
+        for (const base of ["./data", "../experiments/shrines/colab_outputs", "."]) {
+          try {
+            const r = await fetch(`${base}/shizuoka_castle_mound_leads.json`, { cache: "no-store" });
+            if (r.ok) {
+              const cj = await r.json();
+              for (const item of (cj.items || [])) {
+                const dup = allItems.find(it =>
+                  (item.code && it.humanCode === item.code) ||
+                  Math.hypot((it.lat - item.lat) * 111000, (it.lon - item.lon) * 91000) < 60
+                );
+                if (!dup) {
+                  allItems.push({
+                    id: item.code || item.id,
+                    humanCode: item.code || null,
+                    group: item.group,
+                    in100km2: Boolean(item.in100km2),
+                    title: item.title,
+                    lat: item.lat,
+                    lon: item.lon,
+                    note: item.note
+                  });
+                }
+              }
+              break;
+            }
+          } catch {}
+        }
+        renderItems();
+        applyUrlTarget();
+      }
+
+      function applyUrlTarget() {
+        const tgt = parseUrlTarget();
+        if (!tgt) return;
+        isSyncing = true;
+        maps.forEach((m) => m.setView([tgt.lat, tgt.lon], tgt.z, { animate: false }));
+        updateArchiveBar();
+        isSyncing = false;
+        if (tgt.code && markerById.has(tgt.code)) {
+          setTimeout(() => {
+            const mk = markerById.get(tgt.code);
+            if (mk) mk.openPopup();
+          }, 60);
+        }
+      }
+
+      window.addEventListener("hashchange", applyUrlTarget);
+
+      renderItems();
+      loadDynamicCatalogs();
+    </script>
+  </body>
+</html>
